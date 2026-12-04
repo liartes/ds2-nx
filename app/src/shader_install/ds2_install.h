@@ -36,4 +36,9 @@ void AuChargement(const uint8_t* image, size_t taille_image, const std::filesyst
 // --ds2_precompile_variants (on).
 void PrecompilerVariantes(rex::ui::ImGuiDrawer* imgui = nullptr, const std::function<void()>& presenter = {});
 
+// ds2-nx (2026-12-04): 'work' on a thread of its own behind the same screen, with the title and the line under it given. 'work' says where
+// it is through the function it gets: per mille, and the step's text. The player's game files checked at the first start (ds2_app.h).
+void BehindTheScreen(const char* title, const char* detail, const std::function<void(const std::function<void(int, const char*)>&)>& work,
+                     rex::ui::ImGuiDrawer* imgui, const std::function<void()>& presenter);
+
 }  // namespace ds2::installation

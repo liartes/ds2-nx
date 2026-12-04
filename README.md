@@ -54,8 +54,8 @@ ds2-nx is based on [MajulaRecomp](https://github.com/hazevauks/MajulaRecomp) by 
 4. In Sphaira, select `ds2.nro` and choose **Install Forwarder**, then start the game from its Home menu icon. The forwarder must be a
    **39-bit** one (the size of its address space).
 
-On the first launch, the console prepares the game's shaders behind a progress bar. It takes about nine minutes, once; a part of it can come
-back after an update. Please do not turn the console off meanwhile.
+On the first launch, the console checks that your game files are the same as on the discs, then prepares the game's shaders, behind a
+progress bar. The files take about two minutes and the shaders about nine, once; a part of it can come back after an update. Please do not turn the console off meanwhile.
 
 Your folder then looks like this:
 
@@ -66,6 +66,7 @@ Your folder then looks like this:
   game_root/                  (disc 1's files)
   ds2/                        (the Compatibility Pack, your saves and your achievements)
   deko3d_shaders.bin, ...     (the prepared shaders)
+  files_checked.txt           (the game files found right)
   logs/                       (log files)
 ```
 
@@ -113,6 +114,9 @@ built into the game.
 ## Something is wrong?
 
 - **A message about the game files at the start:** it says which are missing, and the folder they go to. Follow the steps of [How to install](#how-to-install).
+- **"Some game files are not the same as on the discs":** copy the files it names to the SD card again. If the message comes back, extract them
+  again from your disc image, or test the SD card. The check is done once; to have it done again, delete `files_checked.txt`, next to `ds2.nro`.
+  If your discs are another edition and the game runs well, `ds2_verify_files = false` in `ds2.toml` stops the check.
 - **The game closes right after it starts, with no message** (versions before 0.0.4): the game files are missing or in the wrong place. Check that
   `sdmc:/switch/ds2-nx/game_root/Default.xex` exists.
 

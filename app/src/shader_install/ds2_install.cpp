@@ -899,4 +899,29 @@ void PrecompilerVariantes(rex::ui::ImGuiDrawer* imgui, const std::function<void(
 #endif
 }
 
+void BehindTheScreen(const char* title, const char* detail, const std::function<void(const std::function<void(int, const char*)>&)>& work,
+                     rex::ui::ImGuiDrawer* imgui, const std::function<void()>& presenter) {
+  const char* const title_before = g_progression.titre;
+  const char* const detail_before = g_progression.detail;
+  g_progression.titre = title;
+  g_progression.detail = detail;
+  Avancer("", 0);
+  g_progression.fini.store(false);
+  std::unique_ptr<Ecran> ecran;
+  if (imgui && presenter) ecran = std::make_unique<Ecran>(imgui);
+  std::thread fil([&] {
+    work([](int per_mille, const char* step) { Avancer(step, per_mille); });
+    g_progression.fini.store(true, std::memory_order_release);
+  });
+  while (!g_progression.fini.load(std::memory_order_acquire)) {
+    if (ecran) presenter();
+    std::this_thread::sleep_for(std::chrono::milliseconds(33));
+  }
+  fil.join();
+  ecran.reset();
+  g_progression.titre = title_before;
+  g_progression.detail = detail_before;
+  Avancer("", 0);
+}
+
 }  // namespace ds2::installation

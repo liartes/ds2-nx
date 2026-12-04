@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -69,6 +70,10 @@ REXCVAR_DEFINE_BOOL(ds2_console_language, true, "DS2",
                     "Switch: the game's language follows the console's system language. false = user_language "
                     "decides (1 English, 2 Japanese, 3 German, 4 French, 5 Spanish, 6 Italian, 7 Korean, 9 Portuguese, "
                     "12 Russian)");
+
+REXCVAR_DEFINE_BOOL(ds2_verify_files, true, "DS2",
+                    "Switch: the first start compares the game files with the discs' (size and SHA-256), once; the files found wrong "
+                    "are read again at each start. false = never");
 
 class Ds2App : public rex::ReXApp {
  public:
@@ -305,6 +310,29 @@ class Ds2App : public rex::ReXApp {
     ds2::pgo::Stop();
   }
 
+#if DS2_RENUT_RENDERER
+  // ds2-nx (2026-12-04): the first start compares the player's game files with the discs' (ds2_game_files.h).
+  void VerifyGameFiles() {
+#if defined(__SWITCH__)
+    if (!REXCVAR_GET(ds2_verify_files)) return;
+    ds2::game_files::Verification verification(runtime()->game_data_root(), runtime()->user_data_root(),
+                                               rex::filesystem::GetExecutableFolder() / "files_checked.txt");
+    if (!verification.Needed()) return;
+    ds2::game_files::Problem problem;
+    ds2::installation::BehindTheScreen(
+        "Checking the game files (first launch only)", "This can take a few minutes. Please do not turn the console off.",
+        [&](const std::function<void(int, const char*)>& show) {
+          problem = verification.Run([&](uint64_t done, uint64_t total, const char* name) {
+            show(int(1000 * done / std::max<uint64_t>(total, 1)), name);
+          });
+        },
+        banjo::renut_gpu::Active() ? imgui_drawer() : nullptr, [this] { renut::gpu::PresentOverlayNow(imgui_drawer()); });
+    rex::FlushLogging();  // the log has the whole list even if the player leaves at the window
+    ds2::game_files::Show(problem);
+#endif
+  }
+#endif
+
   // Analysis aid: with DS2_DUMP_IMAGE=<file>, write the loaded guest image (image_base..image_base+image_size) so
   // code pointers stored in data can be scanned for (tools/pointer_scan.py). Does nothing unless the variable is set.
   void OnPostLoadXexImage() override {
@@ -312,6 +340,7 @@ class Ds2App : public rex::ReXApp {
       return;
     }
 #if DS2_RENUT_RENDERER
+    VerifyGameFiles();  // before the shaders are made from them
     // ds2-nx (2026-11-18, from operation-darkness-nx): the console's own shader install (ds2_install), before the game
     // starts, with its screen when Renut draws.
     ds2::installation::AuChargement(

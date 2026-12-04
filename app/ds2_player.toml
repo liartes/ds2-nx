@@ -21,5 +21,8 @@
 # The notice when a trophy unlocks.
 #ds2_trophy_notices = true
 
+# The check of the game files at the first start. Files that are not the same as on the discs are checked again at each start: false to stop it.
+#ds2_verify_files = true
+
 # The log (logs/): "info" before you report a problem and play again, "off" for none.
 #log_level = "warning"
