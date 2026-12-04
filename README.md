@@ -31,18 +31,23 @@ ds2-nx is based on [MajulaRecomp](https://github.com/hazevauks/MajulaRecomp) by 
 ## How to install
 
 1. Extract `ds2-nx-<version>.zip` to the root of your SD card. You get `sdmc:/switch/ds2-nx/ds2.nro`.
-2. Get this repository on your computer (**Code**, then **Download ZIP**) and, in its folder, extract disc 1:
+2. Get this repository on your computer (**Code**, then **Download ZIP**, then extract the ZIP) and open a terminal in its folder, the one
+   that contains `tools`. On Windows: open the folder in the Explorer, type `cmd` in the address bar and press Enter. The commands below
+   are for this terminal, not for the Python window (`>>>`) or IDLE, which answer `SyntaxError: invalid syntax`. **On Windows, write
+   `py -3` instead of `python3`.**
+
+   Extract disc 1, with the path of your own disc image:
 
    ```sh
    python3 tools/extract_iso.py "disc 1.iso"
    ```
 
    Copy the folder `assets/game_root` to `sdmc:/switch/ds2-nx/game_root`.
-3. Extract disc 2, then its Compatibility Pack (the only file in the folder `FFFFFFFF`):
+3. Extract disc 2, then its Compatibility Pack. It is the only file in the folder `FFFFFFFF`: write its name instead of `FILE_NAME`.
 
    ```sh
    python3 tools/extract_iso.py "disc 2.iso" -o assets/disc2
-   python3 tools/install_dlc.py assets/disc2/content/0000000000000000/FFED2000/FFFFFFFF/<the file there>
+   python3 tools/install_dlc.py "assets/disc2/content/0000000000000000/FFED2000/FFFFFFFF/FILE_NAME"
    ```
 
    Copy **what is in** `assets/dlc_content` (a folder `0000000000000000`) to `sdmc:/switch/ds2-nx/ds2/`.
