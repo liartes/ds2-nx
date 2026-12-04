@@ -1,0 +1,35 @@
+# ds2-nx (2026-11-28): functions whose loop barriers stay plain with DS2_LOOSE_BARRIERS (tools/ds2_loose_barriers.py):
+# each one a branch to itself tools/find_self_loops.py found in a loose build that a plain build does not have.
+# Round 1 (build L 5c3fc93e against P 7cfe62fd): 32 functions.
+sub_82814790  # 2026-11-28 round 1
+sub_82966328  # 2026-11-28 round 1
+sub_82ACB488  # 2026-11-28 round 1
+sub_82C20528  # 2026-11-28 round 1
+sub_82C21688  # 2026-11-28 round 1
+sub_82C3ED48  # 2026-11-28 round 1
+sub_82C3F348  # 2026-11-28 round 1
+sub_82C43FD8  # 2026-11-28 round 1
+sub_82C444E0  # 2026-11-28 round 1
+sub_82C449F8  # 2026-11-28 round 1
+sub_82C44CD0  # 2026-11-28 round 1
+sub_82C450C0  # 2026-11-28 round 1
+sub_82CA5F10  # 2026-11-28 round 1
+sub_82CC7EF8  # 2026-11-28 round 1
+sub_82CC8238  # 2026-11-28 round 1
+sub_82CD4608  # 2026-11-28 round 1
+sub_830015A8  # 2026-11-28 round 1
+sub_830CB248  # 2026-11-28 round 1
+sub_830D9938  # 2026-11-28 round 1
+sub_830DAAA8  # 2026-11-28 round 1
+sub_830E6CC8  # 2026-11-28 round 1
+sub_830E72F0  # 2026-11-28 round 1
+sub_830E9478  # 2026-11-28 round 1
+sub_830EAEE8  # 2026-11-28 round 1
+sub_830EF508  # 2026-11-28 round 1
+sub_830EFA10  # 2026-11-28 round 1
+sub_830EFF28  # 2026-11-28 round 1
+sub_830F0200  # 2026-11-28 round 1
+sub_830F05F0  # 2026-11-28 round 1
+sub_832219D8  # 2026-11-28 round 1
+sub_83221B38  # 2026-11-28 round 1
+sub_8322E6D0  # 2026-11-28 round 1

@@ -1,0 +1,260 @@
+# Dark Souls II on the Switch: the settings built into the NRO (2026-12-04: cmake/ds2_builtin_config.cmake, without the comments), which a
+# ds2.toml next to it overrides key by key. Any cvar of ReXGlue or of the port can be set here. The player's file, written at the first
+# start: ds2_player.toml. The measurement runs' ds2.toml is this file with log_level = "info" and what they need.
+
+gpu_plugin = "xenos"
+license_mask = 1
+
+# The native renderer (app/src/me) with the shader library ds2_shaders.mesp next to the .nro.
+ds2_renderer_native = true
+# 2026-10-23, the first deko3d build (ds2-dk.nro): the game's own 1280x720 in handheld mode too. Renut at a reduced scale
+# (540 or 480) crashed on the PC on confirming a save, not yet understood; ds2.nro and ds2-opt.nro (the PM4 renderer)
+# read this too. 540 was 960x540, 56 % of 720p's pixels.
+# 2026-11-20 (the user): 720p in both modes, the dynamic height below falling back to 540 then 480.
+ds2_render_height_handheld = 720
+ds2_render_height_docked = 720
+# 2026-11-18 (ds2-nx, docs/ultimate-ports.md batch 4): the dynamic render height. 540p while the GPU holds the game under
+# 30 frames a second, 720p again when it would fit (Things Betwixt on the console: 25 -> 34 frames a second).
+# 2026-11-20 (the user): two steps, 540 then 480. A step not below the mode's height is skipped
+# (ds2_render_mode.cpp DynamicSteps): handheld 540 -> 480; docked 720 -> 540 -> 480.
+ds2_render_dynamic = true
+ds2_render_height_dynamic = 540
+ds2_render_height_dynamic_min = 480
+
+# The game's files go loose in the game_root/ folder (121 files, the biggest 2.8 GB): the set is 5.8 GB and a single
+# package does not fit on a FAT32 card (4 GB per file). The SDK already refuses to mount the package in that case.
+asset_pack = true
+asset_pack_build = false
+
+# GPU time per pass category in the log (the "GPU per Swap" line), while measuring where the time goes.
+ds2_gpu_marks_categories = true
+
+# ZCULL for the single-sample depth target too (this game's scene): measured on the console, 137.9 -> 127.2 ms of GPU
+# a frame at the first bonfire.
+ds2_native_zcull_1x_depth = true
+
+# Round 6 (2026-10-11): the format conversions of the HDR target (RGBA8 / 10-bit / 7e3, 4 to 6 a frame) as fragment
+# passes instead of a compute shader. The same bits; on the console they were 14-17 ms of GPU a frame at 540p.
+# To compare: configs/ds2_test_compute_conversion.toml.
+ds2_native_conversion_frag = true
+
+# 2026-10-17: the SDK's cache of file reads by exact range (from nfsmw-nx, for a game that reads the same parts of
+# its archives again) only took reads of 256 KB or more. Dark Souls II reads in pieces of 128 KB and less, and half
+# of what it read in a 9-minute console session (187 of 395 MB) were ranges it had already read: none was cached.
+sa2_io_ranges_min_kb = 128
+
+# A per-thread CPU report in rex_profile.log (without sampling stacks: that is configs/ds2_profile.toml).
+# 2026-12-04 (the user): off for the players, as every line that comes back every 10 s: the log keeps to the real warnings.
+switch_profile_report = false
+
+# The log to a file: warnings and errors only (2026-11-22, the user: fewer writes to the SD card); "info" for the
+# measurement runs (their 10 s report lines are info).
+log_level = "warning"
+# 2026-11-25: the 10 s [profiler] line (frame, 1 % low, game thread, render thread, GPU) written at "warning" too: the
+# only record of a play session's frame times. Off since 2026-12-04 (the players): true for a session to be measured.
+ds2_profiler_log_warning = false
+log_to_file = true
+# 2026-12-04: no dump of every thread after 8 s without a frame: it also came after each sleep of the console (258 KB).
+switch_hang_watch_s = 0
+
+
+# 2026-11-20 (ds2-nx, the user's list of engine options; src/me/ds2_graphics_options.cpp): the camera post effect.
+# ds2_motion_blur = false: the motion blur gone from the picture (Motion Blur Intensity and CMB Intensity at 0), but
+# the engine still makes every draw of the effect: no GPU time saved (console mb2 / mb3: 29.49 / 29.52 ms).
+# ds2_depth_of_field = false: with DOF Alpha at 0 as well the engine drops two of the effect's passes (7B11DC63,
+# 9278976D) and its blend is cheaper: GPU 29.49 -> 29.06 ms, 33.6 -> 34.1 fps in Things Betwixt (console mb11).
+ds2_motion_blur = false
+ds2_depth_of_field = true
+# ds2_bloom = false: the HDR object's Bloom有効 at 0, the engine drops the bloom's ten draws (its blur pyramid
+# 320x180 -> 80x45 and its blend): GPU 29.52 -> 28.84 ms, 33.6 -> 34.4 fps in Things Betwixt (console bl2 against mb3).
+ds2_bloom = false
+# 2026-11-23 (the user, docs/cpu-study-2026-11-23.md): the shadows reach 70 % of the game's distance (Far Fade and the
+# cascade splits): fewer shadow casters drawn, less CPU for the render lists and the render thread (60 % measured: -18 %
+# draws, main thread about -1.6 ms a frame); shadows end a little nearer.
+# 2026-11-24 night (the user, to compare): 60 % (main thread about -1.6 ms a frame on the 2026-11-23 route, shadows end
+# nearer).
+# 2026-12-03 (the user: at 60 % the shadows pop): the game's own reach, shortened only while the game thread is over its time (31.5 ms a
+# frame: whole; 34 ms: 60 %; in proportion between, slowly). 60 % fixed saved nothing at four places of the Erista.
+ds2_shadow_distance = 100
+ds2_shadow_distance_cpu_min = 60
+# 2026-11-23 (the user, docs/cpu-study-2026-11-23.md, the RAM study's point 1): the render thread's exact checks of the
+# cached vertex / index copies, once every 8 frames for the copies found the same 120 times in a row: -75 % of that
+# hashing (1.6 GB -> 0.4 GB every 10 s), the render thread about -13 % a draw; the verify run missed no change.
+ds2_renut_exact_every = 8
+
+# 2026-11-20 (ds2-nx, from tw2de_nx: docs/ports-study-2026-11-20.md; sdk/src/system/xthread.cpp): the main guest thread
+# alone on core 0 (ds2_renut_core_layout) at 0x3A, out of the kernel's time slicing with the other 0x3B threads, and
+# the audio host threads (Audio Worker, XMA Decoder, the output pump, 0x2B) on cores 1-2. Console, Things Betwixt, the
+# game thread a frame: c0 25.77 / 27.16 ms (the circle / the grass) -> c2 24.51 / 25.14 ms (both keys); the priority
+# alone (c3) 25.14 / 25.80, the cores alone (c1) 25.67 / 27.12. No audio underruns in any.
+# 2026-11-24 (docs/cpu-study-2026-11-24.md, still runs s1e / s4e at the forest bonfire, RAM 1600): the audio on the
+# fourth core (8 = core 3 alone; the mixer's guest thread by its priority 0x2D below): game thread -1.4 ms a frame,
+# fewer audio requests without data. To listen to.
+# 2026-11-24 night (the user's session: the sound dragged at moments, core 3 at 100 %): core 3 is the system's too
+# (Horizon's services, the overlays, the file system's reads run there above any game thread), so the audio goes back to
+# cores 1-2 as before (the mixer's guest thread keeps the other guest threads' cores).
+# 2026-11-25 (the user): the audio back on cores 1-2 as before (switch_audio_thread_cores = 6, the FMOD mixer free on
+# 0-2). The layout's audio part (the mixer and the audio threads pinned to core 1, the XMA decoder on core 3) made the
+# sound drag and sound metallic in the user's play session (17:40-17:50), with or without the decoder outside its
+# lock). Kept from the layout: DrawCommandThread pinned to core 2, the idle guest threads on core 3.
+# 2026-11-25 18:31 (the user): the decode outside its lock in this placement: the sound good, 0 gaps in 4.5 min,
+# 231 of 277,006 decodes dropped (0.08 %, out/console/play1125e).
+switch_audio_thread_cores = 6
+# 2026-11-27 (the user heard faults; out/console/play1126): OFF. Block no longer waited for a decode in flight, so the
+# game rewrote packets during it: 13 ffmpeg broken frames in 7 of 9 sessions, ~0.07 % decodes dropped.
+audio_xma_unlocked_decode = false
+ds2_guest_thread_cores = "DrawCommandThre:0x4,NexusRevolution:0x8,DLCThread:0x8,TrophyManager:0x8,FaceGenManager:0x8,(Dantelion2):0x8,RPCSystemThread:0x8,SLSession:0x8"
+switch_main_thread_priority = 58
+# 2026-11-20 (the wait census, docs/linux-build.md): the other guest threads on core 0 too, where they run only while
+# the main thread (0x3A) waits for them (the job workers: 28 % of its time). 480p, LTO + PGO: the game thread in the
+# grass 22.21 -> 20.22 ms a frame (r480p -> r480w).
+ds2_renut_guest_cores = 7
+# 2026-11-20: the alpha test's function as a pipeline constant (903): a draw without the alpha test loses its compare
+# and discard, and the GPU tests depth before shading. Off since sa2-nx (SA2's textures went flat in Ryujinx); Dark
+# Souls II's pictures the same in Ryujinx and on the console, the draws the same. 540p fixed, Things Betwixt: GPU
+# 28.39 -> 19.98 ms (the circle), 27.43 -> 17.75 ms (the grass); 34.9 -> 47.8 fps (out/console/t0 -> as1).
+banjo_deko3d_alpha_spec = true
+
+# 2026-11-20 (the user, after the CPU work): paced at 30 frames a second (each image two vblanks; the SDK's swap
+# interval, sdk/src/ui/switch_perf.cpp). The dynamic render height aims at the same 30 (ds2_render_dynamic_fps).
+ds2_swap_interval = 2
+
+# 2026-11-24 (lead 7, 8, 12; still run s4e): the critical sections wait on the address arbiter, the kernel objects are
+# looked up without the global region, the clock without its lock: game thread -1.5 ms more (31.44 -> 28.78 ms a frame
+# with the audio on core 3), 0 missed wakes in the 3 runs with it (21 min).
+kernel_critsec_arbiter = true
+kernel_native_object_fast = true
+kernel_handle_lookup_own_lock = true
+clock_no_scaling = true
+
+# 2026-11-25 (the user): the critical-section census (every 10 s the dozen sections waited on most, as a warning) and
+# a spin of 64 tries before the arbiter's sleep. 256 halved the waits standing still with no gain, and the sampled
+# profile pr1-1125 put 1.7 % of the main thread and 15 % of the Havok job threads' running time in the spin
+# (xeEnterCriticalSection); 64: -36 % waits standing still on 2026-11-24 (q1-1124).
+kernel_critsec_census = false
+kernel_critsec_spin = 64
+
+# 2026-11-24 (the user): the game's microsecond sleep (sub_826D3D18, its wait before Swap polls every 100 us) at the
+# microsecond instead of rounded up to whole milliseconds (app/src/cpu/ds2_precise_sleep.cpp). Measured on 2026-11-20
+# at 480p uncapped: the same frame rate (ps1 against rk / rk2).
+ds2_precise_sleep = true
+
+# 2026-11-24 (the user, docs/cpu-study-2026-11-24.md lead 18): Havok's transform to 4x4 matrix (sub_831A1370) in native
+# NEON code; verified on the console against the recompiled code: 17.7 million calls, 0 different (run v1e-1124).
+ds2_native_havok_xform = 1
+# 2026-11-24 (lead 20): the skeletons' bone matrices (sub_82F9C000) in native code; verified on the console: 17.7
+# million bone matrices compared, 0 different (run pv-1124); main thread -1.2 points standing still (p0 / p1).
+ds2_native_havok_pose = 1
+# 2026-11-30 (the user, lead 21's first kernel): a model's bone matrices from its pose (sub_82EF9010) in native NEON
+# code; verified on the Erista against the recompiled code: 8.0 million bone matrices, 0 different (run bv-1130); the
+# dragon rope bridge, game thread 32.70 -> 32.61 ms (bm0/bm0b against bm1/bm1b, inside the noise).
+ds2_native_bone_matrices = 1
+# 2026-12-01 (the user: every native rewrite that cuts instructions stays on, even with no gain an A/B can see): a
+# skinned model's palette A x B x C (sub_82D13330) in native NEON code, ~220 -> 95 ARM instructions a bone matrix;
+# verified on the Erista: 864,675 palette matrices, 0 different (run sv-1201); the dragon rope bridge, game thread
+# 32.68 / 32.69 ms recompiled, 32.70 / 32.86 native (sk0/sk0b against sk1/sk1b, inside the noise: ~90 calls a second).
+ds2_native_skin_matrices = 1
+# 2026-12-01 (the same rule): the vertex skinning (sub_82D12828, 1 to 4 bones a vertex, a position and three
+# directions) in native NEON code, 1,980 -> 759 ARM instructions for its four loops; verified against the recompiled
+# code: Ryujinx 39.7 million output vectors (vv1201), the Lite 14.0 million (vv-1201), 0 different; the Lite, the
+# bridge, game thread 30.11 / 30.11 ms recompiled, 29.96 / 30.09 native (vs0/vs0b against vs1/vs1b, the noise).
+ds2_native_vertex_skin = 1
+# 2026-12-01 (the same rule): a skeleton's bounding box (sub_82F277F0) in native NEON code, ~219 -> 141 ARM
+# instructions a bone; verified: Ryujinx 155,573 boxes (sb1201), the Erista 191,923 (bxv-1201), 0 different; the
+# Erista, the bridge, game thread 32.35 / 32.56 ms recompiled, 32.36 / 32.37 native (bx0/bx0b against bx1/bx1b).
+ds2_native_skeleton_box = 1
+# 2026-12-01 (the same rule): a distance constraint solver pass (sub_832B8230, the ropes and cloth) in native NEON
+# code, 1,249 -> 421 ARM instructions; verified: Ryujinx 875,387 positions (dv1201), the Erista 16.5 million
+# (dsv-1201), 0 different; the Erista, the bridge, game thread 32.32 / 32.34 ms recompiled, 32.46 / 32.37 native.
+ds2_native_distance_solve = 1
+# 2026-12-01 (the same rule): localized copies of two Havok functions (app/src/cpu/ds2_hot_localized.cpp: their
+# registers as C++ locals, their leaf helpers inlined): sub_82CA2258 (1, its four vector helpers inlined, the loop has
+# no call left: ~3,580 -> 2,687 instructions) and sub_832775B8 (16, 1,738 -> 1,086). The three other copies (2, 4, 8:
+# sub_82C97B00, sub_832451E0, sub_8324F4C8) grow (every call syncs 39-45 registers): left off. The Erista, the
+# bridge: game thread 32.50 / 32.37 ms off, 32.20 / 32.44 ms with 17 (hl0/hl0b against hl17/hl17b, the noise).
+ds2_localized_hot = 17
+# 2026-12-01 (GPU lead A): the colour hand-over copies made when a target is drawn into again, left out for a
+# destination whose copies were never read (the 7e3 scene resolve 487A6F40 and 487A8230): GPU -0.5 ms at the bridge,
+# -1.3 ms at the bonfire (Erista). A learned guess, not exact by construction (a read after a skip is logged and turns
+# it off for that destination). On by default (the user, 2026-12-01).
+ds2_renut_dead_handover_skip = true
+# 2026-12-01 (the Lite crashes of 11-29 and 12-01 in sub_82FB12D8): the spatial tree's node collapse leaves alone a
+# child whose vtable is not the game's (logged "[tree guard]") instead of calling it.
+ds2_tree_collapse_guard = true
+# 2026-11-25 (the user, lead 17's first lever; docs/cpu-study-2026-11-24.md "Lead 17 studied"): the characters the
+# engine already keeps at a low animation level of detail (pose at 3 or 10 Hz: off screen or far) run their animation
+# every other frame with two frames' time step; within 5 m always every frame. 540p fixed, standing still at the
+# forest bonfire: game thread 28.94 -> 28.33 ms, morpheme -24 %, the poses as many (fa1 / fc1-1125).
+ds2_anim_lod_skip = true
+# 2026-11-27 (the user): the animated map models (MapMdlAnimationComponent: rope bridges, flags...) farther than
+# 12 m from the camera update every other frame with two frames' time (src/cpu/ds2_mapanim_census.cpp). At the
+# "debug" rope bridge: 146 of 147 far, main thread CPU 79.8 -> 70.3 % (sk0 / sk1-1127).
+# 2026-11-28 (the user): back to every frame by default: judder seen on big objects and on the lifts.
+ds2_mapanim_skip = false
+
+# 2026-11-25 (the user, still runs tr0 / th2 / tw2-5-1125, t1125o): Havok's job thread pool made with 2 threads instead
+# of the game's 5 (ds2_havok_job_threads), kept on cores 1-2 (ds2_havok_thread_cores = 6, set by each thread as it
+# starts its loop); the 3 MtTaskWorkers left as they are (cores 0-2). Game thread 28.41 -> 28.29 ms, critical-section
+# waits -64 %, 4 points of CPU less, 0 audio gaps. (2 workers: +0.25 ms; core 0 for the main thread alone: +0.8 ms
+# and audio gaps.)
+ds2_havok_job_threads = 2
+ds2_havok_thread_cores = 6
+
+# 2026-11-25 (the user): FMOD's SFX reverb (sub_82902110, about half of the mixer thread's time) in native code
+# (app/src/cpu/ds2_native_reverb.cpp). It rounds each operation to single as the Xenon does, where the recompiled code
+# keeps doubles between stores: a few ulps apart (verified 2026-11-20); to listen to.
+ds2_native_reverb = 1
+
+# 2026-11-25 (the user): the objects' update lists prefetch two objects ahead and the line the next object's update
+# reads through its +32 pointer (app/src/cpu/ds2_native_hot.cpp, lead 23; exact: reads and prefetches only).
+ds2_native_hot_deep = true
+
+# 2026-11-25 (the user): CaptureDelta's full compare asks for the device's and the shadow's lines four chunks ahead
+# (app/src/renut_engine/gpu/backend/queued.cpp, lead 25; exact: prefetches only).
+ds2_renut_delta_prefetch = true
+
+# 2026-11-25 (the user's request): the PC version's "Dark Souls II Deadzone Fix" (MTaye, Durazno; switch_input_driver.cpp
+# ApplyStickDeadzoneFix): a round dead zone of 15 %, then each axis moved out by 36 % to step over the game's own
+# dead zone. The user tried it in hand on 2026-11-25 (out/console/play1125h): kept. 0 / 0 = off.
+input_stick_deadzone = 15
+input_stick_anti_deadzone = 36
+# 2026-11-27 (the user): a whole depth clear to the values already there clears only the rect drawn since
+# (render/draw.cpp, docs/gpu-leads-2026-11-27.md lead 3): the bonfire's point-light cube, GPU 28.3 -> 27.6 ms at 720p
+# (gp3 / gp6-1127), the same picture (dc1-1127).
+ds2_depth_clear_dirty = true
+# 2026-11-27 (the user): the shadow maps' depth compressed again (render/banjo_renut_tuning.cpp): GPU 28.3 -> 27.3 ms at
+# the bonfire, 720p (gp3 / gp4-1127); the 2026-11-21 black blocks did not come back at the Fire Keepers' hut (hz0 /
+# hz1-1127) nor at the bonfire (cz1-1127).
+ds2_depth_compression_shadows = true
+# 2026-11-27 (the user): the 7e3 scene copy read by the post-processing pass (FA107287) through its fetch's own encode
+# instead of a code view made once a frame (render/textures.cpp): GPU -0.27 ms at the Drangleic bonfire, -0.26 at the
+# forest bonfire, 720p (gp8 / gp9, gpf0 / gpf1-1127); the same pixels by construction. The colour hand-over draws
+# (2026-11-20) took away the copies the view used to save.
+ds2_renut_7e3_code_view = false
+
+# ds2-nx (2026-11-27): the colour hand-over's overwrite proof made before a full-screen pass binds its textures
+# (render/draw.cpp, ds2_renut_colour_early_take): the pass reads a resolve still held in the image it overwrites from
+# the image taken instead of a copy made first; a pass dropped or not proven after all gets the content copied back.
+# GPU 25.32 -> 25.00 ms at the dragon rope bridge, 720p (ge0 / ge1-1127): 20 takes a frame, none given back.
+ds2_renut_colour_early_take = true
+
+# 2026-12-02 (the user): the game's occlusion queries answered with the GPU's own counts: what is behind walls is culled as on the
+# 360 (src/renut_engine/gpu/ds2_occlusion.cpp). The Erista, forest bonfire: game thread -1.4 ms, render thread -2.0 ms, 18 % fewer
+# draws; the dragon bridge -0.3 / -0.4 ms. To watch: objects coming back late when the camera turns fast. 0 = as before.
+ds2_occlusion_queries = 2
+# 2026-12-03 (the user: the ash cloud at a bonfire sent the game to 540p): while the particles cover much of the screen the game draws
+# them at half the size on each axis (render/draw.cpp, the particles' layer), put over the 720p scene. The Erista, the cloud eight
+# times: 27.7-29.8 -> 30.0 fps at 720p fixed, and the dynamic height stays at 720p. false = always the full resolution.
+ds2_particle_low_res = true
+# 2026-12-03: the sun's shadow maps read from the images they were drawn in, not copied into an atlas (render/draw.cpp, the cascades).
+# The Erista, 720p fixed, one run each: GPU 26.58 -> 25.50 ms in Majula, 26.26 -> 25.02 at Drangleic's bonfire. false = copied, as before.
+ds2_cascade_handover = true
+# 2026-12-03: the resources streamed in are finished 4 ms at a time on the game thread, not all in one frame. The Erista, walking to
+# Majula's well (the neighbouring area loads): the long frame 106-126 -> 65-72 ms, 10 loads each. 0 = all at once, as the game does.
+ds2_streaming_budget_ms = 4
+# 2026-12-02 (the user): the mist sprites' neutral constants folded into their shaders (render/ds2_const_fold.cpp): GPU
+# 26.15 -> 25.00 ms at the dragon bridge, 720p. 0 = off.
+ds2_const_fold = 1
+# 2026-12-02 (the user: some enemies are too visibly at a low rate): a visible enemy is animated every frame up to twice the
+# game's own distance (30-50 m); past it its pose is at 10 Hz and ds2_anim_lod_skip moves it at 15. 1.0 = the game's own.
+ds2_anim_full_radius = 2.0

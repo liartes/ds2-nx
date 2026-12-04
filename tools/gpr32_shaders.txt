@@ -1,0 +1,9 @@
+# ds2-nx (2026-11-20): pixel shaders compiled with 32 GPRs at most when banjo_deko3d_gpr32 is on (pass gpr32 of
+# tools/deko3d_glsl_opt.py, constant 910). The hot ones above 32 GPRs in the console's profile out/console/p2
+# (540p, alpha_spec): 28B29B32 42 GPRs 1.30 ms a frame, 153EDB75 47 GPRs 0.34 ms, 71E2677F 47 GPRs 0.26 ms,
+# 33C16FA8 39 GPRs 0.20 ms, 7B11DC63 33 GPRs 0.22 ms. One hash a line, nothing after it.
+28B29B32DFAC8DA1
+153EDB754AED6D70
+71E2677F2C42F50B
+33C16FA81B0F0055
+7B11DC6379CF63B9

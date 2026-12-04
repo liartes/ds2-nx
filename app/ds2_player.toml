@@ -1,0 +1,25 @@
+# ds2-nx: your own settings. This file is optional: everything has its value in the game already.
+# To change one, take the # off the start of its line. Delete this file to have it written again.
+
+# The language, in place of the console's: 1 English, 2 Japanese, 3 German, 4 French, 5 Spanish, 6 Italian, 11 Polish, 12 Russian.
+#user_language = 1
+
+# The sticks: as in the original game, with its square dead zone (the camera and the character stick to eight directions), with 0 and 0.
+#input_stick_deadzone = 15
+#input_stick_anti_deadzone = 36
+
+# The picture's height: 720 or 540. With ds2_render_dynamic it goes down by itself while the console does not keep up.
+#ds2_render_height_handheld = 720
+#ds2_render_height_docked = 720
+#ds2_render_dynamic = true
+
+# The game's effects. The motion blur and the bloom are off to spare the GPU.
+#ds2_motion_blur = false
+#ds2_bloom = false
+#ds2_depth_of_field = true
+
+# The notice when a trophy unlocks.
+#ds2_trophy_notices = true
+
+# The log (logs/): "info" before you report a problem and play again, "off" for none.
+#log_level = "warning"
