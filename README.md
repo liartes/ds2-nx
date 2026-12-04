@@ -107,6 +107,10 @@ built into the game.
 
 ## Something is wrong?
 
+- **A message about the game files at the start:** it says which are missing, and the folder they go to. Follow the steps of [How to install](#how-to-install).
+- **The game closes right after it starts, with no message** (versions before 0.0.4): the game files are missing or in the wrong place. Check that
+  `sdmc:/switch/ds2-nx/game_root/Default.xex` exists.
+
 Open an issue with: what happened and where in the game, your console's model, and the newest file of
 `sdmc:/switch/ds2-nx/logs/` (with `log_level = "info"` in `ds2.toml` if you can make it happen again). Please never attach game files.
 

@@ -16,6 +16,7 @@
 #include <rex/system/flags.h>  // user_language
 
 #if defined(__SWITCH__)
+#include "ds2_game_files.h"
 #include "ds2_builtin_config.h"  // made by cmake/ds2_builtin_config.cmake
 #endif
 #include <rex/runtime.h>
@@ -141,6 +142,19 @@ class Ds2App : public rex::ReXApp {
   // sdmc:/switch/ds2-nx/game_root), and on a PC build tree the repository's assets/game_root.
   // An explicit path always wins.
   void OnConfigurePaths(rex::PathConfig& paths) override {
+    FindGameRoot(paths);
+#if defined(__SWITCH__)
+    // ds2-nx (2026-12-04): what is wrong with the player's files, said before the game's window is made (ds2_game_files.h).
+    const auto problem = ds2::game_files::Check(
+        paths.game_data_root.empty() ? rex::filesystem::GetExecutableFolder() / "game_root" : paths.game_data_root, paths.user_data_root);
+    ds2::game_files::Show(problem);
+    if (problem.fatal) {
+      paths.game_data_root.clear();  // the SDK then leaves
+    }
+#endif
+  }
+
+  static void FindGameRoot(rex::PathConfig& paths) {
     if (!paths.game_data_root.empty()) {
       return;
     }

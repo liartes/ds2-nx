@@ -70,6 +70,8 @@ endif()
 
 set(DS2_SOURCES
     src/main.cpp
+    # The player's game files checked before the start, what is wrong said on the screen.
+    src/ds2_game_files.cpp
     # Windows: logs fatal host exceptions the SDK does not report (illegal instruction, ...) with module + offset.
     src/ds2_crash_log.cpp
     # Recordings of the game image for testing (cvar ds2_video_s; tools/frames_to_png.py makes a contact sheet).
@@ -422,6 +424,6 @@ if(REXGLUE_PLATFORM_SWITCH)
     rexglue_switch_add_nro(ds2
         NAME "Dark Souls II"
         AUTHOR "Liartes"
-        VERSION "0.0.3"
+        VERSION "0.0.4"
         ${DS2_NRO_ICON})
 endif()
