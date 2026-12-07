@@ -52,6 +52,15 @@ REXCVAR_DEFINE_STRING(input_script, "", "Input",
                       "LX+ LX- LY+ LY- RX+ RX- RY+ RY-; held 0.2 s unless a hold is given. While set, user 0 always "
                       "has a pad connected (works minimized, with no controller) and reads only the script")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+// ds2-nx (2026-12-07): Dark Souls II is played alone and the port has no online play, so every controller is player 1.
+// With the guest players one per controller (the SDK's way), a second controller (a Bluetooth pad next to the attached
+// Joy-Cons, sys-botbase's virtual pad) was player 2: Start pressed on it at the title asked the game for player 2's
+// profile, which is not signed in, and the game would not start ("not signed in"). false = one guest player per
+// controller again (needed by ds2_input_script's p2: steps).
+REXCVAR_DEFINE_BOOL(input_single_player, true, "Input",
+                    "Every controller is player 1 (the game is played alone, without online play). false = one "
+                    "player per controller")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_BOOL(input_rumble, false, "Input",
                     "Controller vibration (off by default: controllers only get "
                     "zero vibration). true = the game's vibration");
@@ -566,7 +575,11 @@ std::unique_ptr<InputSystem> CreateDefaultInputSystem(bool tool_mode) {
   // NOP driver (primary in tool mode, fallback otherwise)
   uint8_t nop_index = tool_mode ? 0 : 1;
   input->AddDriver(std::make_unique<nop::NopInputDriver>(nullptr, nop_index));
-  input->SetDeviceAssignment(std::make_unique<SlotAssignment>());
+  if (REXCVAR_GET(input_single_player)) {
+    input->SetDeviceAssignment(std::make_unique<SharedAssignment>());
+  } else {
+    input->SetDeviceAssignment(std::make_unique<SlotAssignment>());
+  }
   return input;
 }
 

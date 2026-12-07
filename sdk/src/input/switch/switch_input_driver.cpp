@@ -28,6 +28,8 @@
 
 #include <switch.h>
 
+REXCVAR_DECLARE(bool, input_single_player);  // input_system.cpp
+
 // Face buttons. By position (the default since 2026-10-07, the user's choice): as on the Xbox 360 pad the game was
 // made for, the bottom button (B on Switch controllers) acts as A, the right one (A) as B, the left one (Y) as X and
 // the top one (X) as Y. false = by letter (the Switch's A acts as A), as in other Switch games. It applies at once;
@@ -842,7 +844,8 @@ void SwitchInputDriver::OnDevicesAssigned(const std::vector<DeviceInfo>& devices
     uint32_t ordinal = 0;
     for (const DeviceInfo& device : devices)
       if (device.id == slot->id) ordinal = device.ordinal;
-    slot->ordinal = ordinal;
+    // ds2-nx: every controller is player 1 (input_single_player): player 1's buttons for all of them.
+    slot->ordinal = REXCVAR_GET(input_single_player) ? 0 : ordinal;
   }
 }
 

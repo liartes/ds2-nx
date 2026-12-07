@@ -178,8 +178,27 @@ u32 XGetAVPack_entry() {
   return 6;
 }
 
+// ds2-nx (2026-12-07, issue #2): the region follows the language (user_language). Dark Souls II picks its text
+// language from the region too (sub_8267D9C8): Japan (0x0101) is always Japanese, Asia (0x01xx) has Korean and
+// Chinese, Europe (0x02xx) German, French, Spanish, Italian, Polish, Russian, the rest (America) French, Spanish,
+// Portuguese; any other language is English. With 0xFFFF (America) Russian, Polish, German... were English. English,
+// French, Spanish and Portuguese keep 0xFFFF, as before.
 uint32_t xeXGetGameRegion() {
-  return 0xFFFFu;
+  switch (static_cast<XLanguage>(REXCVAR_GET(user_language))) {
+    case XLanguage::kJapanese:
+      return 0x0101u;  // Japan
+    case XLanguage::kKorean:
+    case XLanguage::kTChinese:
+    case XLanguage::kSChinese:
+      return 0x01FFu;  // Asia
+    case XLanguage::kGerman:
+    case XLanguage::kItalian:
+    case XLanguage::kPolish:
+    case XLanguage::kRussian:
+      return 0x02FEu;  // Europe
+    default:
+      return 0xFFFFu;
+  }
 }
 
 u32 XGetGameRegion_entry() {

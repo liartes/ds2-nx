@@ -89,7 +89,9 @@ The game is drawn at 720p, and goes down to 540p, then 480p, while the console d
 
 - The button pictures are redrawn in the Nintendo style, from the game's own art.
 - The game uses your console's language when it has it. To choose it yourself, set `user_language = N` in `ds2.toml`: 1 English,
-  2 Japanese, 3 German, 4 French, 5 Spanish, 6 Italian, 11 Polish, 12 Russian.
+  2 Japanese, 3 German, 4 French, 5 Spanish, 6 Italian, 7 Korean, 8 Chinese (traditional), 9 Portuguese, 11 Polish, 12 Russian.
+- Every controller plays the one player: the Joy-Cons and a Bluetooth controller can be used together. The port has no online play; at the title
+  the game says that no Ethernet cable is connected: press OK.
 - **The sticks move smoothly in every direction.** In the original game the camera and the character stick to eight directions: its dead zone is
   square and large. The port has the "Dark Souls II Deadzone Fix" that MTaye made for the PC version. To get the original game's behaviour back, set
   both of these keys to 0 in `ds2.toml` (without a `#` before them):
