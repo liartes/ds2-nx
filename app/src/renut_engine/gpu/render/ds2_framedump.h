@@ -26,6 +26,8 @@ void Line(std::string &&text);
 // Render thread: the used constants of a hash, kept once (HaveConstants first: the text is made only when new).
 bool HaveConstants(uint64_t hash);
 void Constants(uint64_t hash, std::string &&text);
+// ds2_framedump_back_s (2026-12-11): the dump looks back (every frame recorded into a ring; no pixels, no constants).
+bool Back();
 // Any thread: a recording asked for (it starts after ds2_framedump_delay_s).
 void Request(const char *why);
 // Render thread: the events recorded so far in the current frame (the index of the next one).

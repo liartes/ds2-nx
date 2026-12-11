@@ -65,7 +65,10 @@ struct X_FILE_BASIC_INFORMATION {
   be<uint64_t> last_access_time;
   be<uint64_t> last_write_time;
   be<uint64_t> change_time;
-  be<uint64_t> attributes;
+  // The base's port 581 (upstream ReXGlue SDK v0.13.0 0eec4fa): a 32-bit word then padding, as the console's
+  // FILE_BASIC_INFORMATION (a 64-bit read took the padding for the attributes).
+  be<uint32_t> attributes;
+  be<uint32_t> attributes_padding;
 };
 static_assert_size(X_FILE_BASIC_INFORMATION, 0x28);
 

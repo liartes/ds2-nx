@@ -19,6 +19,12 @@
 
 namespace rex::kernel::xboxkrnl {
 
+// ds2-nx (2026-12-11): called on the waiting thread with each guest object a KeWaitForSingleObject /
+// KeWaitForMultipleObjects is about to wait on, so the app can recognise a guest thread by what it waits for
+// (XAudio2's processing thread). nullptr = none (the default; one relaxed load per wait).
+using GuestWaitObserver = void (*)(uint32_t guest_object);
+void SetGuestWaitObserver(GuestWaitObserver observer);
+
 uint32_t xeNtSetEvent(uint32_t handle, rex::be<uint32_t>* previous_state_ptr);
 uint32_t xeNtClearEvent(uint32_t handle);
 

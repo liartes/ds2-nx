@@ -813,10 +813,20 @@ u32 NtCancelTimer_entry(u32 timer_handle, mapped_u32 current_state_ptr) {
     result = X_STATUS_INVALID_HANDLE;
   }
   if (current_state_ptr) {
-    *current_state_ptr = 0;
+    // The base's port 579 (upstream ReXGlue v0.13.0, 2026-12-09 here): the state is a BOOLEAN, one byte; the u32 write
+    // cleared the 3 guest bytes after it as well (the game calls NtCancelTimer from 3 sites).
+    *reinterpret_cast<uint8_t *>(current_state_ptr.host_address()) = 0;
   }
 
   return result;
+}
+
+namespace {
+std::atomic<GuestWaitObserver> g_guest_wait_observer{nullptr};
+}  // namespace
+
+void SetGuestWaitObserver(GuestWaitObserver observer) {
+  g_guest_wait_observer.store(observer, std::memory_order_release);
 }
 
 uint32_t xeKeWaitForSingleObject(void* object_ptr, uint32_t wait_reason, uint32_t processor_mode,
@@ -840,6 +850,8 @@ uint32_t xeKeWaitForSingleObject(void* object_ptr, uint32_t wait_reason, uint32_
 
 u32 KeWaitForSingleObject_entry(mapped_void object_ptr, u32 wait_reason, u32 processor_mode,
                                 u32 alertable, mapped_u64 timeout_ptr) {
+  if (const GuestWaitObserver observer = g_guest_wait_observer.load(std::memory_order_relaxed)) [[unlikely]]
+    observer(object_ptr.guest_address());
   uint64_t timeout = timeout_ptr ? static_cast<uint64_t>(*timeout_ptr) : 0u;
   // REXKRNL_IMPORT_TRACE("KeWaitForSingleObject", "obj={:#x} reason={} mode={} alertable={}
   // timeout={}",
@@ -874,6 +886,8 @@ u32 KeWaitForMultipleObjects_entry(u32 count, mapped_u32 objects_ptr, u32 wait_t
                                    u32 wait_reason, u32 processor_mode, u32 alertable,
                                    mapped_u64 timeout_ptr, mapped_void wait_block_array_ptr) {
   assert_true(wait_type <= 1);
+  if (const GuestWaitObserver observer = g_guest_wait_observer.load(std::memory_order_relaxed)) [[unlikely]]
+    for (uint32_t n = 0; n < count; n++) observer(uint32_t(objects_ptr[n]));
 
   std::vector<object_ref<XObject>> objects;
   for (uint32_t n = 0; n < count; n++) {

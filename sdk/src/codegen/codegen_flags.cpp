@@ -67,6 +67,14 @@ REXCVAR_DEFINE_UINT32(max_eh_ip_map_entries, 200, "Codegen",
     .lifecycle(rex::cvar::Lifecycle::kInitOnly)
     .range(1, 100000);
 
+// ds2-nx (2026-12-11, the base's port 670: prototype-nx, xenia-canary 72ce130; exact).
+REXCVAR_DEFINE_BOOL(codegen_dcbz_whole_line, true, "Codegen",
+                    "A plain dcbz clears the whole 128-byte line the Xbox 360 has (the address masked to 128, 128 bytes "
+                    "cleared), as dcbz128 does; before, 32 bytes aligned to 32, which left 96 bytes of old data in each "
+                    "line a game zeroes (Dark Souls II's six sites step by 128). false: 32 bytes, as before. A code "
+                    "generation made before needs tools/dcbz128.py (or a new generation)")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+
 REXCVAR_DEFINE_UINT32(max_seh_scope_entries, 100, "Codegen",
                       "Max SEH scope table entries")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly)

@@ -76,6 +76,14 @@ REXCVAR_DEFINE_BOOL(ds2_volume_as_layers, true, "DS2/Renderer",
                     "deko3d: the 3D textures of one level made as 2D arrays, the layers filtered in the shaders (the colour grading of the "
                     "DLC's areas: black and blue in Ryujinx with deko3d's 3D images, right on the console)")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+// The base's port 599 (BigTheftNX-4 beta 1, Theft4-NX's U46 TX1; taken 2026-12-09): with the bindless table three
+// quarters full every idle host texture went at once (the Lite: 5,809 on 2026-11-29, 5,455 on 12-03), and those back
+// in view were made again from guest memory on the render thread. With the key only the least recently bound go, as
+// many as bring the table down to five eighths. Memory pressure keeps the old rule (every one).
+REXCVAR_DEFINE_BOOL(renut_texture_evict_lru, true, "Renut",
+                    "With the bindless texture table three quarters full, release the least recently bound idle host "
+                    "textures only, down to five eighths of the table, instead of every idle one at once. false: all "
+                    "of them, as before");
 REXCVAR_DEFINE_BOOL(ds2_diag_tex3d, false, "DS2", "Diagnostic: every upload of a 3D texture logged with a few of its texels")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
@@ -1060,6 +1068,29 @@ void RefreshLinearLocked(HostTexture &t, const TextureFetch &fetch) {
   t.unlocked = false;
 }
 
+// Port 599: keeps in 'list' only the least recently bound entries, as many as bring the table to five eighths (one at
+// least).
+constexpr uint32_t kEvictTargetSlots = kTextureDescriptorCount * 5 / 8;
+void KeepOldestForTable(std::vector<u32> &list) {
+  static const bool lru = REXCVAR_GET(renut_texture_evict_lru);
+  if (!lru || list.empty())
+    return;
+  const uint32_t in_use = Video::TextureSlotsInUseLocked();
+  const size_t need = in_use > kEvictTargetSlots ? size_t(in_use - kEvictTargetSlots) : 1;
+  if (list.size() <= need)
+    return;
+  std::vector<std::pair<uint64_t, u32>> aged;  // (the frame it was last bound in, its address)
+  aged.reserve(list.size());
+  for (u32 va : list) {
+    const auto it = g_textures.find(va);
+    aged.emplace_back(it != g_textures.end() && it->second ? it->second->used_frame : 0, va);
+  }
+  std::nth_element(aged.begin(), aged.begin() + std::ptrdiff_t(need), aged.end());
+  list.resize(need);
+  for (size_t i = 0; i < need; ++i)
+    list[i] = aged[i].second;
+}
+
 // The backstop (kEvictPressureSlots, kEvictMemoryShare): with the bindless
 // table filling up or video memory near its budget, the host textures idle
 // for a while go.
@@ -1082,6 +1113,8 @@ void EvictIdleTexturesLocked() {
     if (!t || g_frame - t->used_frame >= limit)
       idle.push_back(va);
   }
+  if (slots)
+    KeepOldestForTable(idle);  // port 599: the table only (memory: every one)
   for (u32 va : idle)
     ReleaseHostTextureLocked(va);
   if (slots) {
@@ -1132,6 +1165,8 @@ void EvictColdTexturesLocked(uint64_t reserve) {
     if (!t || g_frame - t->used_frame >= limit)
       cold.push_back(va);
   }
+  if (slots)
+    KeepOldestForTable(cold);  // port 599: the table only (memory: every one)
   for (u32 va : cold)
     ReleaseHostTextureLocked(va);
   banjo::renut_gpu::CountReserveEviction(cold.size());

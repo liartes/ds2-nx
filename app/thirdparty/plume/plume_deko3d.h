@@ -757,6 +757,10 @@ namespace plume {
         // A thread that waits for a compile lends its priority to the uam thread while it waits.
         int compileCore = -1;
         int compilePriority = 0;
+        // The base's port 591 (Theft4-NX's U45, taken 2026-12-09): only a thread that draws lends its priority; a
+        // background waiter (the pipeline prebuild worker, 0x3B) lent its own to compiles while the game's threads of
+        // that priority on the core waited (GTA IV's 1-8 s freezes).
+        bool compileLendDrawOnly = true;
         // banjo-nx (2026-10-19, GPU): barriers recorded one after another with no work between them are one barrier
         // (the strongest wait and every invalidation of them), emitted right before the next command that does GPU
         // work: the same ordering, one drain instead of several.

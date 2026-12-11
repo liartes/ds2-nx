@@ -313,3 +313,36 @@ the 11-30 pass had not seen (509-510, the variant predictor and the compressed c
 - **Leads for GPU time, not measured:** **478**'s preshader (a pixel shader's constant-only expressions computed once on the CPU; here
   ds2_const_fold does it by hand for the dear shaders), **462**'s `ssasr_resolve_dirty_rect` (a resolve copies only what was drawn since the
   last one), **479**'s uncompressed swapchain (0.04 ms there).
+
+## 2026-12-09: the base again, ports 511-662
+
+The clone refreshed (ac786c30 -> 4e6a2970, `git pull --ff-only`). Read from its changelog and ultimate-fixes.md and
+checked against this tree; nothing taken yet.
+
+- **Leads, to take first:**
+  - **612 / uam patch 14** (every float multiply in the Xenos' rule: 0 times anything is 0, infinity and NaN too, by
+    Maxwell's FMZ mode at no cost; the same instruction count). Majula's uam has the mul_zero_wins path but nothing sets
+    it, and our XenosRecomp writes plain products. A 0 x inf -> NaN where the 360 gives 0 is the classic source of
+    white / pink / black squares: **the first test for the open particle squares** (journal 2026-12-07). New DKSH cache
+    tag, the pipeline list compiled again.
+  - **521 / 535, uam patches 9 and 10** (miscompiles: a chained multiply losing a power of two, `!(a && p)` folded to
+    `!a && p`, WWE's text as white blocks). Not here; same cache change as 612, take them with it.
+  - **563** (fence wait race): device.cpp BlockOnFence still calls the old `WaitForFenceProgress(2 ms)`; a fence
+    completed between the check and the wait costs the game thread the whole 2 ms. The game thread is our limit.
+  - **579 `NtCancelTimer`**: here it writes a u32 0 into the guest's one-byte state (3 bytes past it); the game calls
+    it (3 sites). Small, exact.
+- **To check before taking:** 580 (NtQueryVirtualMemory / MmQueryAddressProtect / 64 KB placement; the game imports
+  all three), 581 (NtSetInformationFile, 8 sites), 582 (XamGetLanguage returns the language; 3 sites: see the
+  Portuguese question), 569 (integer textures read exactly: remakes the package), 626-628 (small and mip-level
+  resolves, a lead only if exposure or a mip looks wrong), 591 (a compile lends priority only to a drawing thread:
+  Theft4's 1-8 s freezes), 599 (bindless table release), 633 (SaltyNX overlay "inf").
+- **Already here or ours:** 551-552 (input_single_player, ce47579), 585-589 (ds2-nx's own), 537 (no detach under
+  libnx: ds2_first_exec.cpp and the pipeline writer already avoid it).
+- **Not for this renderer as it is:** the pgr4-nx render-thread rounds (570-574, 639-656, 658-662) are against the
+  base's renderer, 28,000 lines from Majula's; per item only where the code is the same. Game-specific items
+  (lp3, mw3 sessions, System Link, UE3, Bink, NieR's hooks, Wwise), PC tools and prompts.
+- **Taken on 2026-12-09** (08cba57 and the next commit): uam patches 9, 10, 14; 563; 579; then 580 without its 64 KB
+  placement (memory_query_exact: the queries, and the null heaps that were dereferenced), 581 (file_basic_info_exact),
+  591 (banjo_deko3d_compile_lend_draw_only: the prebuild worker at 0x3B lent its priority to the uam thread at 0x3E),
+  599 (renut_texture_evict_lru: the Lite released 5,809 textures at once on 11-29, 5,455 on 12-03), 633 (SaltyNX "inf").
+  582 not needed (XamGetLanguage is implemented here; XamUserGetAgeGroup is not imported).

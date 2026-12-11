@@ -1413,7 +1413,8 @@ namespace plume {
         // thread must not wait behind the game's threads for a low-priority compile).
         s32 waiterPriority = 0;
         bool lend = g_deko3dOptions.compilePriority > 0 && R_SUCCEEDED(svcGetThreadPriority(&waiterPriority, CUR_THREAD_HANDLE)) &&
-                    waiterPriority < g_deko3dOptions.compilePriority;
+                    waiterPriority < g_deko3dOptions.compilePriority &&
+                    !(g_deko3dOptions.compileLendDrawOnly && job.background);  // port 591
         {
             std::lock_guard<std::mutex> lock(compileMutex);
             // Ahead of the background jobs, after the other urgent ones; ds2-nx (2026-11-19): every compile a thread

@@ -2490,7 +2490,13 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
             // sparkles have only that); usually both, 6. With neither the register byte is
             // meaningless (0). With bit 2 alone it can also be 0 when r0 is an interpolator,
             // which the printed check above skips.
-            if (isPixelShader && (shader->fieldC & 0x6) != 0 && i == ((shader->fieldC >> 8) & 0xFF))
+            // ds2-nx (2026-12-11, the particle squares): Dark Souls II's ember sprites (ps 5C23557ACE91E38E,
+            // 1C4467A097A1D4DD, A262C3335442C0F6, D602E4027CD8583F) have fieldC 0x300: neither bit, yet the register
+            // byte 3 (after their three interpolators), and they read r3.zw before writing it: the sprite coordinate.
+            // r3 stayed 0, every pixel of a sprite sampled one texel, a flat square. A register byte that is not 0
+            // names the register; these four are the only pixel shaders of the game with it and no bit.
+            if (isPixelShader && ((shader->fieldC & 0x6) != 0 || ((shader->fieldC >> 8) & 0xFF) != 0) &&
+                i == ((shader->fieldC >> 8) & 0xFF))
             {
                 // xy the pixel position (x negated on back faces), zw the point sprite coordinate.
                 // The position is in guest pixels: the host targets are g_ResolutionScale times

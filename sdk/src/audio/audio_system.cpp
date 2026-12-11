@@ -50,10 +50,15 @@ namespace rex::audio {
 namespace {
 constexpr std::chrono::milliseconds kWorkerShutdownTimeout{500};
 std::atomic<HookBeforeFrame> g_hook_before_frame{nullptr};
+std::atomic<HookAfterFrame> g_hook_after_frame{nullptr};
 }  // namespace
 
 void SetHookBeforeFrame(HookBeforeFrame hook) {
   g_hook_before_frame.store(hook, std::memory_order_release);
+}
+
+void SetHookAfterFrame(HookAfterFrame hook) {
+  g_hook_after_frame.store(hook, std::memory_order_release);
 }
 
 AudioSystem::AudioSystem(runtime::FunctionDispatcher* function_dispatcher)
@@ -168,6 +173,9 @@ void AudioSystem::WorkerThreadMain() {
         uint64_t args[] = {client_callback_arg};
         function_dispatcher_->Execute(worker_thread_->thread_state(), client_callback, args,
                                       rex::countof(args));
+        if (const HookAfterFrame hook = g_hook_after_frame.load(std::memory_order_acquire)) {
+          hook(index);
+        }
         if (diag_pump_count < 10) {
           REXAPU_DEBUG("AudioWorker: callback returned for client {}", index);
         }

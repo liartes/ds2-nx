@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <deque>
 #include <filesystem>
 #include <mutex>
 #include <unordered_set>
@@ -28,6 +29,15 @@ REXCVAR_DEFINE_BOOL(ds2_framedump_request_file, false, "DS2",
                     "Frame dump: look for a file dumps/request next to the game once a second (a file stat on the SD "
                     "from the render thread); off by default since 2026-11-23, ZL + ZR + Minus and ds2_framedump_at_s "
                     "still work")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+// ds2-nx (2026-12-11, the particle squares: random and over in a second or two, so a recording asked for after them
+// starts too late): the dump looks back. The last ds2_framedump_back_s seconds of the transparent draws (the blended
+// ones: the particles among them), clears and resolves are kept as text in a ring, and a request (ZL + ZR + Minus)
+// writes what is in it: what was just seen. No pixels and no constants in this mode. Off (0) by default.
+REXCVAR_DEFINE_INT32(ds2_framedump_back_s, 0, "DS2",
+                     "Frame dump looking back: the last this many seconds of blended draws, clears and resolves kept "
+                     "in memory, written by ZL + ZR + Minus (no pixels, no constants; 0 = off, the usual dump)")
+    .range(0, 10)
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_INT32(ds2_framedump_at_s, 0, "DS2",
                      "Frame dump: a recording asked for at this many seconds after the first frame (0 = none)")
@@ -63,6 +73,21 @@ Clock::time_point g_first_seen{};
 bool g_at_done = false;
 Clock::time_point g_request_file_checked{};
 constexpr size_t kConstantBytesMax = 24u << 20;
+
+// ds2_framedump_back_s: the ring of finished frames (their time and text) and the frame being recorded.
+struct BackFrame {
+  Clock::time_point at;
+  std::string text;
+};
+std::deque<BackFrame> g_back;
+std::string g_back_current;
+size_t g_back_bytes = 0;
+constexpr size_t kBackBytesMax = 40u << 20;  // a cap whatever the scene (the process has ~100 MB to spare)
+
+int32_t BackSeconds() {
+  static const int32_t seconds = REXCVAR_GET(ds2_framedump_back_s);
+  return seconds;
+}
 
 // On the render thread, once the frames are recorded: a std::thread cannot be made here on the Switch (it threw
 // system_error and the game stopped, hDump 2026-11-22), and a hitch after the dump does not matter.
@@ -111,12 +136,66 @@ uint32_t NextNumber() {
 
 }  // namespace
 
+namespace {
+
+// ds2_framedump_back_s: Recording() in that mode. Every frame is recorded; at a new one the last goes into the ring,
+// frames older than the window leave it, and a request writes the ring.
+bool BackRecording(uint64_t frame) {
+  if (frame == g_frame)
+    return true;
+  g_frame = frame;
+  const auto now = Clock::now();
+  if (g_first_seen == Clock::time_point{})
+    g_first_seen = now;
+  if (!g_back_current.empty()) {
+    g_back_bytes += g_back_current.size();
+    g_back.push_back({now, std::move(g_back_current)});
+    g_back_current = std::string{};
+  }
+  const auto window = std::chrono::seconds(BackSeconds());
+  while (!g_back.empty() && (now - g_back.front().at > window || g_back_bytes > kBackBytesMax)) {
+    g_back_bytes -= g_back.front().text.size();
+    g_back.pop_front();
+  }
+  if (g_requested.exchange(false, std::memory_order_acq_rel) && !g_back.empty()) {
+    // Written frame by frame from the ring (no second copy: the process has little memory to spare), on the render
+    // thread like Write (a hitch after the request does not matter).
+    const uint32_t number = NextNumber();
+    std::error_code ec;
+    const std::filesystem::path dir = std::filesystem::path("dumps") / fmt::format("{:03}", number);
+    std::filesystem::create_directories(dir, ec);
+    if (FILE *f = std::fopen((dir / "frames.txt").string().c_str(), "wb")) {
+      const std::string head = fmt::format("# looking back {} s ({}): {} frames, blended draws, clears and resolves\n",
+                                           BackSeconds(), g_why, g_back.size());
+      std::fwrite(head.data(), 1, head.size(), f);
+      for (const BackFrame &frame_text : g_back)
+        std::fwrite(frame_text.text.data(), 1, frame_text.text.size(), f);
+      std::fclose(f);
+    }
+    RGPU_INFO("[framedump] {} written looking back ({}): {} frames, {} KB, {}", dir.string(), g_why, g_back.size(),
+              g_back_bytes / 1024, ec ? ec.message() : std::string("ok"));
+    g_back.clear();
+    g_back_bytes = 0;
+  }
+  g_back_current.reserve(96u << 10);
+  g_back_current += fmt::format("F {} at {:.3f}\n", frame, std::chrono::duration<double>(now - g_first_seen).count());
+  return true;
+}
+
+}  // namespace
+
+bool Back() {
+  return BackSeconds() > 0;
+}
+
 void Request(const char *why) {
   g_why = why;
   g_requested.store(true, std::memory_order_release);
 }
 
 bool Recording(uint64_t frame) {
+  if (BackSeconds() > 0) [[unlikely]]
+    return BackRecording(frame);
   if (frame == g_frame)
     return g_active;
   // A new frame.
@@ -191,6 +270,11 @@ std::string Dir(uint32_t number) {
 }
 
 void Line(std::string &&text) {
+  if (BackSeconds() > 0) [[unlikely]] {
+    g_back_current += text;
+    g_back_current += '\n';
+    return;
+  }
   if (!g_active)
     return;
   g_rec.frames += text;
@@ -200,7 +284,7 @@ void Line(std::string &&text) {
 }
 
 bool HaveConstants(uint64_t hash) {
-  return !g_active || g_rec.constant_bytes >= kConstantBytesMax || g_rec.constant_hashes.count(hash) != 0;
+  return BackSeconds() > 0 || !g_active || g_rec.constant_bytes >= kConstantBytesMax || g_rec.constant_hashes.count(hash) != 0;
 }
 
 void Constants(uint64_t hash, std::string &&text) {

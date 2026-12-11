@@ -424,6 +424,6 @@ if(REXGLUE_PLATFORM_SWITCH)
     rexglue_switch_add_nro(ds2
         NAME "Dark Souls II"
         AUTHOR "Liartes"
-        VERSION "0.0.6"
+        VERSION "0.0.7"
         ${DS2_NRO_ICON})
 endif()

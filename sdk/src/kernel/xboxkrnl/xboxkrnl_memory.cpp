@@ -15,6 +15,7 @@
 #include <cstring>
 
 #include <rex/assert.h>
+#include <rex/cvar.h>
 #include <rex/kernel/xboxkrnl/private.h>
 #include <rex/logging.h>
 #include <rex/math.h>
@@ -24,6 +25,14 @@
 #include <rex/system/xtypes.h>
 
 namespace rex::kernel::xboxkrnl {
+
+// The base's port 580 (upstream ReXGlue SDK v0.13.0's memory fixes 1d5997b and d027cc8; taken 2026-12-09 without its
+// 64 KB placement, which moves every allocation).
+REXCVAR_DEFINE_BOOL(memory_query_exact, true, "Kernel",
+                    "NtQueryVirtualMemory reports the page holding the queried address and a protection only for "
+                    "committed pages; MmQueryAddressProtect answers 0 for a page not committed (and an address in no "
+                    "heap); NtProtectVirtualMemory returns the old protection as the console's page flags, not the "
+                    "host's. false: as before (an address in no heap is still refused rather than dereferenced)");
 using namespace rex::system;
 
 uint32_t ToXdkProtectFlags(uint32_t protect) {
@@ -218,7 +227,7 @@ u32 NtProtectVirtualMemory_entry(mapped_u32 base_addr_ptr, mapped_u32 region_siz
   }
 
   auto heap = REX_KERNEL_MEMORY()->LookupHeap(*base_addr_ptr);
-  if (heap->heap_type() != memory::HeapType::kGuestVirtual) {
+  if (!heap || heap->heap_type() != memory::HeapType::kGuestVirtual) {  // no heap: refused (it was dereferenced)
     return X_STATUS_INVALID_PARAMETER;
   }
   // Adjust the base downwards to the nearest page boundary.
@@ -239,7 +248,8 @@ u32 NtProtectVirtualMemory_entry(mapped_u32 base_addr_ptr, mapped_u32 region_siz
   *region_size_ptr = adjusted_size;
 
   if (old_protect) {
-    *old_protect = tmp_old_protect;
+    static const bool query_exact = REXCVAR_GET(memory_query_exact);  // port 580: the console's page flags
+    *old_protect = query_exact ? ToXdkProtectFlags(tmp_old_protect) : tmp_old_protect;
   }
 
   return X_STATUS_SUCCESS;
@@ -319,7 +329,10 @@ u32 NtQueryVirtualMemory_entry(u32 base_address,
     return X_STATUS_INVALID_PARAMETER;
   }
 
-  memory_basic_information_ptr->base_address = alloc_info.base_address;
+  // Port 580 (memory_query_exact): the page holding the queried address.
+  static const bool query_exact = REXCVAR_GET(memory_query_exact);
+  memory_basic_information_ptr->base_address =
+      query_exact ? (alloc_info.base_address & ~(heap->page_size() - 1)) : alloc_info.base_address;
   memory_basic_information_ptr->allocation_base = alloc_info.allocation_base;
   memory_basic_information_ptr->allocation_protect =
       ToXdkProtectFlags(alloc_info.allocation_protect);
@@ -338,7 +351,9 @@ u32 NtQueryVirtualMemory_entry(u32 base_address,
     x_state = X_MEM_FREE;
   }
   memory_basic_information_ptr->state = x_state;
-  memory_basic_information_ptr->protect = ToXdkProtectFlags(alloc_info.protect);
+  // Port 580: only committed pages have a protection.
+  memory_basic_information_ptr->protect =
+      (!query_exact || x_state == X_MEM_COMMIT) ? ToXdkProtectFlags(alloc_info.protect) : 0;
   memory_basic_information_ptr->type = X_MEM_PRIVATE;
 
   return X_STATUS_SUCCESS;
@@ -423,8 +438,15 @@ void MmFreePhysicalMemory_entry(u32 type, u32 base_address) {
 
 u32 MmQueryAddressProtect_entry(u32 base_address) {
   auto heap = REX_KERNEL_MEMORY()->LookupHeap(base_address);
+  // Port 580 (memory_query_exact): no heap (it was dereferenced) or a page not committed: 0.
+  static const bool query_exact = REXCVAR_GET(memory_query_exact);
+  if (query_exact) {
+    memory::HeapAllocationInfo info;
+    if (!heap || !heap->QueryRegionInfo(base_address, &info) || !(info.state & memory::kMemoryAllocationCommit))
+      return 0;
+  }
   uint32_t access;
-  if (!heap->QueryProtect(base_address, &access)) {
+  if (!heap || !heap->QueryProtect(base_address, &access)) {
     access = 0;
   }
   access = !access ? 0 : ToXdkProtectFlags(access);

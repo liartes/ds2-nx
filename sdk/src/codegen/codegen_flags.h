@@ -29,6 +29,7 @@ REXCVAR_DECLARE(uint32_t, max_eh_states);
 REXCVAR_DECLARE(uint32_t, max_eh_try_blocks);
 REXCVAR_DECLARE(uint32_t, max_eh_ip_map_entries);
 REXCVAR_DECLARE(uint32_t, max_seh_scope_entries);
+REXCVAR_DECLARE(bool, codegen_dcbz_whole_line);  // ds2-nx (2026-12-11): the base's port 670
 
 // Codegen/Discovery
 REXCVAR_DECLARE(uint32_t, backward_scan_limit);

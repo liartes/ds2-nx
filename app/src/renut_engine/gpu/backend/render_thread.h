@@ -56,6 +56,11 @@ void CallbacksRun(uint64_t seq);
 // reach another callback. Returns false when it is not running (nothing would
 // ever complete).
 bool WaitForFenceProgress(std::chrono::milliseconds timeout);
+// The base's port 563 (fnv-nx): the progress count now (any thread), taken BEFORE a waiter checks its fence and runs
+// the ready callbacks, and handed to the overload below, which returns at once when anything completed since: a
+// completion between the check and the wait no longer costs the whole timeout (renut_fence_wait_snapshot).
+uint64_t FenceProgress();
+bool WaitForFenceProgress(uint64_t seen, std::chrono::milliseconds timeout);
 
 // A guest frame: 'work' (the Swap) is queued; then the game thread waits while
 // more than kMaxFramesAhead frames are queued but not yet done. Returns the

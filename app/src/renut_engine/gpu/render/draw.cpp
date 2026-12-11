@@ -4588,6 +4588,8 @@ bool PixelCaptureRect(const HostSurface &surface, const ClearRect *source_rect, 
 // (2026-11-22, dg_px). Multisampled targets are left out.
 void FrameDumpCapturePixelsLocked(VideoState &s, HostSurface *surface, const ClearRect *source_rect, u32 source_va,
                                   u32 dest_va) {
+  if (framedump::Back())  // ds2_framedump_back_s: no pixels
+    return;
   static std::atomic<int64_t> mode_latch_{std::numeric_limits<int64_t>::min()};
   const int32_t mode = int32_t(rex::LatchedInt(mode_latch_, []() __attribute__((noinline, cold)) { return int32_t(REXCVAR_GET(ds2_framedump_pixels)); }));
   if (!mode || !surface || !surface->texture || (surface->depth && mode < 2) || !s.framedump_readback_pipeline)
@@ -4678,6 +4680,8 @@ void FrameDumpCapturePixelsLocked(VideoState &s, HostSurface *surface, const Cle
 // constant; kind as FrameDumpCapturePixelsLocked's. source_va: the texture's header (the index's 'source').
 void FrameDumpCaptureTextureLocked(VideoState &s, u32 index_word, uint32_t guest_w, uint32_t guest_h, uint32_t kind,
                                    u32 header_va, u32 fetch_slot) {
+  if (framedump::Back())  // ds2_framedump_back_s: no pixels
+    return;
   static std::atomic<int64_t> mode_latch_{std::numeric_limits<int64_t>::min()};
   const int32_t mode = int32_t(rex::LatchedInt(mode_latch_, []() __attribute__((noinline, cold)) { return int32_t(REXCVAR_GET(ds2_framedump_pixels)); }));
   if (!mode || !s.framedump_readback_pipeline || !guest_w || !guest_h)
@@ -4759,6 +4763,8 @@ void FrameDumpCaptureTextureLocked(VideoState &s, u32 index_word, uint32_t guest
 // ds2-nx (2026-11-22, ds2_framedump_pixels_watch): the watched texture's rect, as one float a texel, through its own
 // slot, before the event being recorded (its index in the frame: FrameEvents()). dest_va 7F000000 | slot.
 void FrameDumpWatchLocked(VideoState &s) {
+  if (framedump::Back())  // ds2_framedump_back_s: no pixels
+    return;
   struct Watch {
     u32 va = 0;
     int32_t x0 = 0, y0 = 0, x1 = 0, y1 = 0;
@@ -4941,6 +4947,12 @@ void FrameDumpDraw(const GuestDevice &device, const DrawCall &call, const Geomet
   if (frame != ordinal_frame) {
     ordinal_frame = frame;
     ordinal = 0;
+  }
+  // ds2-nx (2026-12-11, ds2_framedump_back_s): looking back, only the blended draws (the particles among them) are kept:
+  // an opaque draw (one, zero, add for colour and alpha) is counted and not written.
+  if (framedump::Back() && key.blend_control[0] == 0x00010001u) {
+    ++ordinal;
+    return;
   }
   std::string line = fmt::format("D {} vs {:016X} ps {:016X}{} prim {} n {} inst {}", ordinal++, vs ? vs->hash : 0,
                                  ps ? ps->hash : 0, without_ps ? " nops" : "", call.primitive,

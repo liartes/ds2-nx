@@ -42,6 +42,19 @@ REXCVAR_DEFINE_BOOL(protect_on_release, false, "Memory",
                     "Protect released memory to prevent accesses");
 
 REXCVAR_DEFINE_BOOL(scribble_heap, false, "Memory", "Scribble 0xCD into all allocated heap memory");
+// ds2-nx (2026-12-11): the base's port 724 (upstream ReXGlue v0.14.0, its 971e765, "release, decommit and protect a physical heap range under one
+// lock"; its issue 715): a physical heap's Release, Decommit and Protect changed the parent heap (the physical
+// pages) under the global lock, then TriggerCallbacks gave that lock up and the physical heap's own pages changed
+// after it. In between, another thread's PhysicalHeap::Alloc (which holds both locks) could take the physical range
+// just freed and fail to pin it in the physical heap, whose pages were still allocated: "unable to pin physical
+// memory", an allocation the game sees fail, and the parent pages leaked. Now the access callbacks run first (on
+// the range as it still is), then both heaps change under one hold of the global lock and the heap's own lock, in
+// the order Alloc takes them. false: as before.
+REXCVAR_DEFINE_BOOL(memory_physical_one_lock, true, "Memory",
+                    "A physical heap's release, decommit and protect: the access callbacks first, then the parent "
+                    "heap and the physical heap changed under one hold of the locks (no allocation in between). "
+                    "false: the parent changed, the lock given up for the callbacks, then the heap, as before")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
 /*
  * ds2-nx (2026-11-18, from operation-darkness-nx and torchlight-nx 1.0.5; renut_nx_ultimate_base's port 56 has mk9-nx's
@@ -2277,6 +2290,18 @@ bool PhysicalHeap::AllocSystemHeap(uint32_t size, uint32_t alignment, uint32_t a
 }
 
 bool PhysicalHeap::Decommit(uint32_t address, uint32_t size) {
+  static const bool one_lock = REXCVAR_GET(memory_physical_one_lock);  // port 724
+  if (one_lock) {
+    // The callbacks first, on the range as it still is (they give the global lock up).
+    TriggerCallbacks(global_critical_region_.Acquire(), address, size, true, true);
+    auto global_lock = AcquireHostPageReconcileLock();
+    std::lock_guard<std::recursive_mutex> heap_lock(heap_mutex_);
+    if (!parent_heap_->Decommit(GetPhysicalAddress(address), size)) {
+      REXSYS_ERROR("PhysicalHeap::Decommit failed due to parent heap failure");
+      return false;
+    }
+    return BaseHeap::Decommit(address, size);
+  }
   auto global_lock = global_critical_region_.Acquire();
 
   uint32_t parent_address = GetPhysicalAddress(address);
@@ -2292,6 +2317,24 @@ bool PhysicalHeap::Decommit(uint32_t address, uint32_t size) {
 }
 
 bool PhysicalHeap::Release(uint32_t base_address, uint32_t* out_region_size) {
+  static const bool one_lock = REXCVAR_GET(memory_physical_one_lock);  // port 724
+  if (one_lock) {
+    // The callbacks first, on the region as it still is (see below for why a release invalidates at all).
+    {
+      auto callback_lock = global_critical_region_.Acquire();
+      uint32_t region_size;
+      if (QuerySize(base_address, &region_size)) {
+        TriggerCallbacks(std::move(callback_lock), base_address, region_size, true, true);
+      }
+    }
+    auto global_lock = AcquireHostPageReconcileLock();
+    std::lock_guard<std::recursive_mutex> heap_lock(heap_mutex_);
+    if (!parent_heap_->Release(GetPhysicalAddress(base_address), out_region_size)) {
+      REXSYS_ERROR("PhysicalHeap::Release failed due to parent heap failure");
+      return false;
+    }
+    return BaseHeap::Release(base_address, out_region_size);
+  }
   auto global_lock = global_critical_region_.Acquire();
 
   uint32_t parent_base_address = GetPhysicalAddress(base_address);
@@ -2318,6 +2361,19 @@ bool PhysicalHeap::Release(uint32_t base_address, uint32_t* out_region_size) {
 
 bool PhysicalHeap::Protect(uint32_t address, uint32_t size, uint32_t protect,
                            uint32_t* old_protect) {
+  static const bool one_lock = REXCVAR_GET(memory_physical_one_lock);  // port 724
+  if (one_lock) {
+    if (protect & memory::kMemoryProtectWrite) {
+      TriggerCallbacks(global_critical_region_.Acquire(), address, size, true, true, false);
+    }
+    auto global_lock = AcquireHostPageReconcileLock();
+    std::lock_guard<std::recursive_mutex> heap_lock(heap_mutex_);
+    if (!parent_heap_->Protect(GetPhysicalAddress(address), size, protect, old_protect)) {
+      REXSYS_ERROR("PhysicalHeap::Protect failed due to parent heap failure");
+      return false;
+    }
+    return BaseHeap::Protect(address, size, protect);
+  }
   auto global_lock = global_critical_region_.Acquire();
 
   // Only invalidate if making writable again, for simplicity - not when simply

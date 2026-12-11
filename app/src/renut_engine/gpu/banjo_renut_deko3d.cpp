@@ -31,6 +31,10 @@ extern const size_t g_deko3dGlslPackageSize __attribute__((weak));
 
 #include <rex/cvar.h>  // ds2-nx (2026-11-18)
 REXCVAR_DECLARE(bool, ds2_renut_builtin_shaders);  // render/shader_library.cpp
+REXCVAR_DEFINE_BOOL(banjo_deko3d_compile_lend_draw_only, true, "Banjo/Enhancements",
+                    "The base's port 591 (Theft4-NX): a blocking shader compile raises the uam thread to the waiting "
+                    "thread's priority only when that thread draws; a background waiter (the pipeline prebuild worker) "
+                    "lends nothing. false: every waiter lends, as before");
 REXCVAR_DECLARE(bool, ds2_depth_compression_shadows);
 REXCVAR_DECLARE(bool, ds2_depth_bias_absolute);
 REXCVAR_DECLARE(int32_t, ds2_diag_barrier_every_draw);  // banjo_renut_tuning.cpp (ds2-nx 2026-11-21)
@@ -186,7 +190,9 @@ Found Find(Packages &all, uint64_t hash) {
 // uam 1.1.0 with SwitchWakerHD's 8 patches and banjo-nx's passes (bnx3, 2026-10-18: with the value numbering).
 // banjo-nx (2026-10-20): bnx4 with uam banjo flag 1024 (the 128-bit bone rows) in the default flags: a cache
 // compiled before is another compiler's.
-constexpr char kCacheTag[16] = "uam110-sw8-bnx4";
+// ds2-nx (2026-12-09): ds01 with the base's uam patches 9, 10 and 14 (a chained multiply's lost power of two, an
+// inverted SET_AND / SET_OR zero test, every float multiply in the Xenos' rule by FMZ): binaries compiled before differ.
+constexpr char kCacheTag[16] = "uam110-sw8-ds01";
 
 constexpr uint32_t kDkshMagic = 0x48534B44u;  // "DKSH", the first word of every record's data
 
@@ -471,6 +477,7 @@ void InstallShaderCache() {
   // The uam thread on the background compile core, below the game's threads (2026-10-18).
   options.compileCore = Deko3DCompileCore();
   options.compilePriority = Deko3DCompilePriority();
+  options.compileLendDrawOnly = REXCVAR_GET(banjo_deko3d_compile_lend_draw_only);  // the base's port 591
   plume::Deko3DSetOptions(options);
   LoadCache();
   if (ds2::const_fold::On()) plume::SetDeko3DSourceFold(&ds2::const_fold::Apply);  // ds2-nx (2026-12-02)

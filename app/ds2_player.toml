@@ -18,6 +18,9 @@
 #ds2_bloom = false
 #ds2_depth_of_field = true
 
+# The frame rate: 2 holds it at 30. 1 lets it go up to 60, but the console does not keep up: about 33 to 46 frames a second that keep changing, so the picture judders, and the console runs hotter. To try only.
+#ds2_swap_interval = 2
+
 # The notice when a trophy unlocks.
 #ds2_trophy_notices = true
 

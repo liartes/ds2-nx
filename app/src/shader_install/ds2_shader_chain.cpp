@@ -248,7 +248,9 @@ void Echec(Resultat& r, const char* etape, std::string erreur) {
 
 // ds2-nx (2026-11-19): 5 (6 without spirv-opt) since the PC package's other passes; 2026-11-20: 7 (8) with guardsel,
 // 9 (10) with earlykill and facesign.
-uint32_t VersionTexte() { return ChainPasses() ? (SpirvOpt() ? 9u : 10u) : 0u; }
+// 2026-12-11: 11 (12) with the sprite coordinate of the pixel shaders whose fieldC has a register byte and no bit
+// (XenosRecomp, the particle squares): the four ember shaders' text changes, the console's package is made again.
+uint32_t VersionTexte() { return ChainPasses() ? (SpirvOpt() ? 11u : 12u) : 0u; }
 
 void TraduireGlsl(const uint8_t* conteneur, Resultat& r) {
   r = {};

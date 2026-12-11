@@ -901,7 +901,9 @@ ConstantFolding::tryCollapseChainedMULs(Instruction *mul2,
             mul2->def(0).replace(mul1->getDef(0), false);
             mul1->saturate = mul2->saturate;
          } else
-         if (prog->getTarget()->isPostMultiplySupported(OP_MUL, f, e)) {
+         // Uam patch 9 (lp3-nx, base port 521): mul1's own postFactor, from an earlier fold below, is part of the
+         // product; upstream checked f alone and overwrote it with e, losing a power of two. Out of +-3: no fold.
+         if (prog->getTarget()->isPostMultiplySupported(OP_MUL, f * exp2f(mul1->postFactor), e)) {
             // c = mul a, b
             // d = mul c, imm   -> d = mul_x_imm a, b
             mul1->postFactor = e;
@@ -927,7 +929,8 @@ ConstantFolding::tryCollapseChainedMULs(Instruction *mul2,
       if (insn->op == OP_MUL && insn->dType == TYPE_F32)
          if (!insn->src(s2).mod && !insn->src(t2).getImmediate(imm1))
             mul2 = insn;
-      if (mul2 && prog->getTarget()->isPostMultiplySupported(OP_MUL, f, e)) {
+      // Uam patch 9: likewise the consumer's own postFactor (from an earlier fold into it).
+      if (mul2 && prog->getTarget()->isPostMultiplySupported(OP_MUL, f * exp2f(mul2->postFactor), e)) {
          mul2->postFactor = e;
          mul2->setSrc(s2, mul1->src(t));
          if (f < 0)
@@ -1336,6 +1339,11 @@ ConstantFolding::opnd(Instruction *i, ImmediateValue &imm0, int s)
          assert(!isFloatType(si->dType));
          ccZ = reverseCondCode(ccZ);
       }
+      // Uam patch 10 (wwe2k14-nx, base port 535): an origin SET_AND / SET_OR / SET_XOR folds only when the test keeps
+      // its result (bool > 0, bool != 0): inverting its condition alone is not its inverse (!(a && p) is !a || !p),
+      // and bool >= 0 is true, not "cond && p" (WWE 2K14's text drawn as white blocks).
+      if (si->op != OP_SET && ccZ != CC_GT && ccZ != CC_NE)
+         return false;
       switch (ccZ) {
       case CC_LT: cc = CC_FL; break; // bool < 0 -- this is never true
       case CC_GE: cc = CC_TR; break; // bool >= 0 -- this is always true
@@ -1869,7 +1877,7 @@ AlgebraicOpt::tryADDToMADOrSAD(Instruction *add, operation toOp)
       return false;
 
    if (src->getInsn()->saturate || src->getInsn()->postFactor ||
-       src->getInsn()->dnz || src->getInsn()->precise)
+       (src->getInsn()->dnz && prog->getTarget()->getChipset() < NVISA_GM107_CHIPSET) || src->getInsn()->precise)
       return false;
 
    if (toOp == OP_SAD) {
@@ -1895,6 +1903,8 @@ AlgebraicOpt::tryADDToMADOrSAD(Instruction *add, operation toOp)
    add->op = toOp;
    add->subOp = src->getInsn()->subOp; // potentially mul-high
    add->dnz = src->getInsn()->dnz;
+   if (add->dnz)
+      add->ftz = 0;  // uam patch 14 (base port 612): FMZ in its place (both in one field is no encoding)
    add->dType = src->getInsn()->dType; // sign matters for imad hi
    add->sType = src->getInsn()->sType;
 

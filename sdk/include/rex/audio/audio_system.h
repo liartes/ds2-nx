@@ -39,6 +39,10 @@ class XmaDecoder;
 // no game locks held. nullptr = none.
 using HookBeforeFrame = void (*)(size_t client_index);
 void SetHookBeforeFrame(HookBeforeFrame hook);
+// Called on the audio worker when the client's callback has returned: the guest has rendered (and submitted) the
+// frame, every source it read for it has been read.
+using HookAfterFrame = void (*)(size_t client_index);
+void SetHookAfterFrame(HookAfterFrame hook);
 
 class AudioSystem : public system::IAudioSystem {
  public:

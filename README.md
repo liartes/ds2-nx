@@ -122,8 +122,13 @@ built into the game.
 - **The game closes right after it starts, with no message** (versions before 0.0.4): the game files are missing or in the wrong place. Check that
   `sdmc:/switch/ds2-nx/game_root/Default.xex` exists.
 
-Open an issue with: what happened and where in the game, your console's model, and the newest file of
-`sdmc:/switch/ds2-nx/logs/` (with `log_level = "info"` in `ds2.toml` if you can make it happen again). Please never attach game files.
+Open an issue with: what happened and where in the game, your ds2-nx version, your console's model, and these files:
+
+- the newest file of `sdmc:/switch/ds2-nx/logs/` (with `log_level = "info"` in `ds2.toml` if you can make it happen again);
+- if the game closed or froze: `sdmc:/switch/ds2-nx/logs/rex/rex_crash.log` or `rex_hang.log`, whichever is there. They say where it
+  happened, and the first file does not.
+
+Please never attach game files.
 
 ## Building it
 

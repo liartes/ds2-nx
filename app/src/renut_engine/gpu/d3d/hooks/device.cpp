@@ -590,6 +590,11 @@ u32 D3DDevice_SetRingBufferParameters_hook(u32 /*device*/, u32 /*parameters*/) {
 // complete it (KickFence).
 // The original polls through CBlocker::Check, which after 5 s without
 // progress dumps the GPU's registers and traps.
+// The base's port 563 (fnv-nx, 2026-12-06; taken 2026-12-09): the wait counts progress from before the check.
+REXCVAR_DEFINE_BOOL(renut_fence_wait_snapshot, true, "Renut",
+                    "A fence wait (BlockOnFence) counts the render thread's progress from before it checks the fence, "
+                    "so a fence completed between the check and the wait ends the wait at once instead of after its "
+                    "2 ms. false: counted as the wait starts (as before)");
 u32 BlockOnFence_hook(u32 device_va, u32 fence, u32 /*type*/, u32 /*no_kick*/) {
   banjo::renut_gpu::CountFenceQuery();  // banjo-nx (package 27c): the stream checks' design
   auto *bytes = GuestPtr<u8>(device_va);
@@ -609,11 +614,16 @@ u32 BlockOnFence_hook(u32 device_va, u32 fence, u32 /*type*/, u32 /*no_kick*/) {
   // The fence may wait for callbacks, which this thread runs as the render
   // thread reaches them.
   const auto waiting = std::chrono::steady_clock::now();
+  static const bool snapshot = REXCVAR_GET(renut_fence_wait_snapshot);  // port 563
   for (;;) {
+    // Port 563: the count before the check, so a completion between the check and the wait is seen.
+    const uint64_t progress = snapshot ? render_thread::FenceProgress() : 0;
     RunReadyCallbacks();
     if (!FencePending(bytes, fence))
       break;
-    if (!render_thread::WaitForFenceProgress(std::chrono::milliseconds(2)))
+    const bool running = snapshot ? render_thread::WaitForFenceProgress(progress, std::chrono::milliseconds(2))
+                                  : render_thread::WaitForFenceProgress(std::chrono::milliseconds(2));
+    if (!running)
       break;  // no render thread: nothing would complete it
   }
   renut::frame_stats::OnGameThreadWait(

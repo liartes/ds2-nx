@@ -57,6 +57,18 @@ Every change to upstream files is marked `SwitchWakerHD patch N`.
    ends on a barrier-setting instruction). The DKSH compiler name gains "patch 8", so every cached
    DKSH is rebuilt.
 
+9. **Chained-MUL post-factor** (the base's port 521, from lp3-nx; taken 2026-12-09, `nv50_ir_peephole.cpp`
+   `ConstantFolding::tryCollapseChainedMULs`): a fold into a multiply that already had a post-factor overwrote it, one
+   power of two lost (`x * 8 * y * 8` came out `x * y * 8`). The combined exponent is checked; out of +-3, no fold.
+10. **An inverted zero test of a SET_AND / SET_OR / SET_XOR** (the base's port 535, from wwe2k14-nx; `ConstantFolding::opnd`,
+   `case OP_SET`): `!(a && p)` was folded to `!a && p`; such an origin now folds only for `> 0` and `!= 0`.
+14. **Every float multiply in the Xenos' rule** (the base's port 612, from f3-nx; `nv50_ir_from_tgsi.cpp` `scanSource`,
+   `nv50_ir_peephole.cpp` `tryADDToMADOrSAD`, `nv50_ir_emit_gm107.cpp` `emitFMZ`): 0 times anything is 0 (infinity and
+   NaN too), by Maxwell's FMZ mode on FMUL / FFMA at no cost; a dnz MUL fuses into a MAD on GM107+, and emitFMZ writes 2,
+   not 3. Banjo flag 536870912: IEEE products, as before. (The base's patches 11-13 are not taken.)
+   With 9 and 10: the DKSH cache tag `uam110-sw8-ds01` (banjo_renut_deko3d.cpp, tools/deko3d_variant_cache.py): the
+   console's deko3d_shaders.bin is started over and the pipeline list compiled again at the first start.
+
 Check: `uam_dksh_test` (`-DWWHD_UAM_TEST=ON`) compiles a directory of GLSL files in one process and
 compares the DKSH bytes with reference files written by the `uam` tool (target `uam_tool`), one
 process per shader.

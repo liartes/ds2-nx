@@ -12,6 +12,7 @@
 // Disable warnings about unused parameters for kernel functions
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 
+#include <rex/cvar.h>
 #include <rex/filesystem/device.h>
 #include <rex/kernel/xboxkrnl/private.h>
 #include <rex/logging.h>
@@ -231,6 +232,12 @@ uint32_t GetSetFileInfoMinimumLength(uint32_t info_class) {
   }
 }
 
+// The base's port 581 (upstream ReXGlue SDK v0.13.0 0eec4fa; taken 2026-12-09).
+REXCVAR_DEFINE_BOOL(file_basic_info_exact, true, "Kernel",
+                    "NtSetInformationFile's basic information sets the times only (as on the console a file keeps none "
+                    "of the attributes it is given) and refuses the directory bit on a file. false: the attributes set "
+                    "from the old 64-bit read, as before");
+
 u32 NtSetInformationFile_entry(u32 file_handle, ppc_ptr_t<X_IO_STATUS_BLOCK> io_status_block,
                                mapped_void info_ptr, u32 info_length, u32 info_class) {
   uint32_t minimum_length = GetSetFileInfoMinimumLength(info_class);
@@ -253,6 +260,13 @@ u32 NtSetInformationFile_entry(u32 file_handle, ppc_ptr_t<X_IO_STATUS_BLOCK> io_
   switch (info_class) {
     case XFileBasicInformation: {
       auto info = info_ptr.as<X_FILE_BASIC_INFORMATION*>();
+      static const bool basic_exact = REXCVAR_GET(file_basic_info_exact);  // port 581
+      if (basic_exact && (uint32_t(info->attributes) & rex::filesystem::kFileAttributeDirectory) &&
+          !(file->entry()->attributes() & rex::filesystem::kFileAttributeDirectory)) {
+        result = X_STATUS_INVALID_PARAMETER;
+        out_length = 0;
+        break;
+      }
 
       bool basic_result = true;
       if (info->creation_time) {
@@ -267,7 +281,10 @@ u32 NtSetInformationFile_entry(u32 file_handle, ppc_ptr_t<X_IO_STATUS_BLOCK> io_
         basic_result &= file->entry()->SetWriteTimestamp(info->last_write_time);
       }
 
-      basic_result &= file->entry()->SetAttributes(info->attributes);
+      if (!basic_exact) {  // as before: the 64-bit read
+        const uint64_t as_before = (uint64_t(uint32_t(info->attributes)) << 32) | uint32_t(info->attributes_padding);
+        basic_result &= file->entry()->SetAttributes(as_before);
+      }
       if (!basic_result) {
         result = X_STATUS_UNSUCCESSFUL;
       }
