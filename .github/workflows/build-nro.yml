@@ -69,12 +69,12 @@ jobs:
             echo "Private archive must contain out/glslang_container/." >&2
             exit 1
           }
-          test -d "$BUILD_ROOT/app/out/renut_switch" || {
-            echo "Private archive must contain app/out/renut_switch/ (the generated deko3d shader package)." >&2
+          test -f "$NVK_SDK/include/vulkan/vulkan.h" || {
+            echo "Private archive must contain Switch Vulkan headers under mesa-switch/nvk-sdk/opt/devkitpro/portlibs/switch/." >&2
             exit 1
           }
-          test -f "$NVK_SDK/include/vulkan/vulkan.h" || {
-            echo "Private archive must contain the Switch Vulkan headers under mesa-switch/nvk-sdk/opt/devkitpro/portlibs/switch/." >&2
+          test -f "$NVK_SDK/lib/libvulkan.a" || {
+            echo "Private archive must contain lib/libvulkan.a for the native NVK build." >&2
             exit 1
           }
 
@@ -85,7 +85,7 @@ jobs:
           cd "$BUILD_ROOT"
           export NVK_SDK DS2_DOCKER_IMAGE
           tools/linux/build_switch.sh \
-            --no-nvk \
+            --nvk \
             --no-game-data \
             --reconfigure \
             --build-dir out/nx_ci
