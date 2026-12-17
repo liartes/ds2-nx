@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 180
     env:
       BUILD_ROOT: /home/runner/workspace/ds2-nx
-      NVK_SDK: /home/runner/workspace/mesa-switch/nvk-sdk/opt/devkitpro/portlibs/switch
+      NVK_SDK: /home/runner/workspace/ds2-nx/mesa-switch/nvk-sdk/opt/devkitpro/portlibs/switch
       DS2_DOCKER_IMAGE: devkitpro/devkita64
       DS2_BUILD_INPUTS_URL: ${{ secrets.DS2_BUILD_INPUTS_URL }}
       DS2_BUILD_INPUTS_TOKEN: ${{ secrets.DS2_BUILD_INPUTS_TOKEN }}
@@ -56,7 +56,7 @@ jobs:
             --header "Authorization: Bearer ${DS2_BUILD_INPUTS_TOKEN}" \
             "$DS2_BUILD_INPUTS_URL" --output "$archive"
           tar -tzf "$archive" >/dev/null
-          tar -xzf "$archive" -C /home/runner/workspace --no-same-owner
+          tar -xzf "$archive" -C "$BUILD_ROOT" --no-same-owner
           test -f "$BUILD_ROOT/app/generated/rexglue.cmake" || {
             echo "Private archive must contain app/generated/rexglue.cmake." >&2
             exit 1
