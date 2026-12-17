@@ -1,0 +1,7 @@
+# Resolution scaling implementation status
+
+This source update caps the native renderer at 1080p and makes the CVar bounds agree with that cap. The native renderer's current scale representation is still integer quarters (`q = height / 180`), with EDRAM tiles represented by fixed integer host dimensions (`20q × 4q`). Consequently the native path currently supports only 540p, 720p, 900p and 1080p; it does **not** yet provide every intermediate height or a 30–100% continuous dynamic range.
+
+The existing dynamic-resolution feedback is fed by Renut's `backend/video.cpp`; it is not connected to the native Vulkan renderer's GPU timing. `WantedScaleQuarters()` therefore does not apply the dynamic controller to the native renderer. A complete implementation needs native GPU-time feedback and an EDRAM coordinate model that preserves shared tile edges at non-integral scale ratios, including one-row and one-pixel guest resources. Merely changing the CVar step or exposing a slider would be unsafe.
+
+There is no Lanczos final-composite pass or pre-game graphics-selection screen in this update. These remain unimplemented and are not represented as working settings. The NRO workflow is included, but this source archive does not contain the generated XEX recompilation, private build tools or Switch NVK SDK, so an NRO cannot be built in this environment. The workflow is configured to run on a provisioned self-hosted runner and to fail clearly when those inputs are absent.

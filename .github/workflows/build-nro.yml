@@ -1,0 +1,103 @@
+name: Build Nintendo Switch NRO
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_dir:
+        description: CMake build directory (relative to repository root)
+        required: false
+        default: out/nx_ci
+        type: string
+  workflow_call:
+    inputs:
+      build_dir:
+        required: false
+        type: string
+        default: out/nx_ci
+
+# This project needs locally generated recompilation sources, shader tools and the
+# Switch/Mesa SDK. Those inputs are not redistributable and are not in GitHub-hosted
+# runners. Use a provisioned self-hosted runner rather than pretending a clean
+# ubuntu-latest runner can produce a valid NRO.
+jobs:
+  build:
+    name: Build ds2.nro (native Vulkan/NVK)
+    runs-on: [self-hosted, linux, ds2-nx-switch]
+    timeout-minutes: 180
+    env:
+      BUILD_DIR: ${{ inputs.build_dir || 'out/nx_ci' }}
+      DS2_PRIVATE_INPUTS_DIR: /opt/ds2-nx-build-inputs
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Restore private generated build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v rsync >/dev/null
+          test -d "$DS2_PRIVATE_INPUTS_DIR/app/generated" || {
+            echo "Missing $DS2_PRIVATE_INPUTS_DIR/app/generated; provision this runner with the generated XEX recompilation." >&2
+            exit 1
+          }
+          mkdir -p app/generated out
+          rsync -a --delete "$DS2_PRIVATE_INPUTS_DIR/app/generated/" app/generated/
+          for d in deko3d_tools_container glslang_container; do
+            test -d "$DS2_PRIVATE_INPUTS_DIR/out/$d" || { echo "Missing private build input: out/$d" >&2; exit 1; }
+            mkdir -p "out/$d"
+            rsync -a --delete "$DS2_PRIVATE_INPUTS_DIR/out/$d/" "out/$d/"
+          done
+
+      - name: Verify provisioned build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f app/generated/rexglue.cmake || {
+            echo 'Missing app/generated/rexglue.cmake. Run tools/linux/codegen.sh optimised on a machine with the legally obtained game XEX.' >&2
+            exit 1
+          }
+          test -x out/deko3d_tools_container/uam-build/uam.exe || {
+            echo 'Missing restored out/deko3d_tools_container. Provision it with tools/linux/setup_tools.sh.' >&2
+            exit 1
+          }
+          : "${NVK_SDK:?Set NVK_SDK on the self-hosted runner to the Switch Vulkan/Mesa SDK headers directory.}"
+          test -f "$NVK_SDK/include/vulkan/vulkan.h" || {
+            echo "NVK_SDK does not contain include/vulkan/vulkan.h: $NVK_SDK" >&2
+            exit 1
+          }
+          test -f "$NVK_SDK/lib/libvulkan.a" || {
+            echo "NVK_SDK does not contain lib/libvulkan.a: $NVK_SDK" >&2
+            exit 1
+          }
+          case "$GITHUB_WORKSPACE/" in
+            "$HOME/workspace/"*) ;;
+            *) echo "Configure the self-hosted runner work directory under $HOME/workspace (the Docker build mounts that tree). Current: $GITHUB_WORKSPACE" >&2; exit 1 ;;
+          esac
+          case "$NVK_SDK/" in
+            "$HOME/workspace/"*) ;;
+            *) echo "Place NVK_SDK under $HOME/workspace so the Docker build can access it. Current: $NVK_SDK" >&2; exit 1 ;;
+          esac
+          test -x out/glslang_container/StandAlone/glslangValidator || { echo 'Missing restored glslangValidator in out/glslang_container.' >&2; exit 1; }
+          command -v docker >/dev/null
+          command -v cmake >/dev/null
+          command -v ninja >/dev/null
+          command -v python3 >/dev/null
+
+      - name: Build NRO
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools/linux/build_switch.sh \
+            --nvk \
+            --no-game-data \
+            --reconfigure \
+            --build-dir "$BUILD_DIR"
+          test -s "$BUILD_DIR/ds2.nro"
+
+      - name: Upload NRO
+        uses: actions/upload-artifact@v4
+        with:
+          name: ds2-nx-nro
+          path: ${{ inputs.build_dir || 'out/nx_ci' }}/ds2.nro
+          if-no-files-found: error
+          retention-days: 30

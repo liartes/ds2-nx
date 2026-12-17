@@ -38,9 +38,9 @@ REXCVAR_DEFINE_BOOL(ds2_renut_dock_resolution, true, "DS2/Renderer",
                     "renut_resolution");
 
 REXCVAR_DEFINE_STRING(renut_resolution, "720p", "Nuts&Bolts/Graphics",
-                      "Internal render resolution, by its height: 480p, 720p (the game's own), "
-                      "1080p, 1440p or 4K (2160 lines). Applies from the next frame.")
-    .allowed({"480p", "720p", "1080p", "1440p", "4K"});
+                      "Internal render resolution, by its height: 540p, 720p or 1080p (the maximum). "
+                      "Applies from the next frame.")
+    .allowed({"540p", "720p", "1080p"});
 // sa2-nx (2026-10-20, the user's request: MSAA for the final build, 2x): SA2 makes every render target single-sample,
 // so Renut's multisampling (N&B's targets are multisampled: banjo-nx's resolves, depth resolves and readbacks of them)
 // never ran. The game's single-sample targets get this many samples on the host, as the native renderer's ds2_msaa did;
@@ -311,11 +311,8 @@ void LatchResolutionScaleLocked() {
   LatchGraphicsOptionsLocked();
   const std::string resolution = REXCVAR_GET(renut_resolution);
   // Codes of RenderScale.
-  RenderScale scale{resolution == "480p"    ? 1u
-                    : resolution == "540p"  ? 6u  // ds2-nx: 3/4, render_scale.h
+  RenderScale scale{resolution == "540p"  ? 6u  // ds2-nx: 3/4, render_scale.h
                     : resolution == "1080p" ? 2u
-                    : resolution == "1440p" ? 3u
-                    : resolution == "4K"    ? 4u
                                             : 0u};
   // sa2-nx (2026-10-20, 1.0.3.1): the console's mode picks the resolution (ds2_renut_dock_resolution).
   static std::atomic<int8_t> follow_mode_latch_{0};
@@ -327,12 +324,12 @@ void LatchResolutionScaleLocked() {
     if (const int32_t dyn = ds2::render::DynamicRenderHeight(); dyn > 0 && height > 0)
       height = std::min(height, dyn);
     RenderScale mode;
-    // The render resolutions only (codes 0-4: 720p, 480p, 1080p, 1440p, 2160p; ds2-nx: and 6, 540p).
-    if (height <= 0 || !RenderScale::FromRatio(uint32_t(height), 720, mode) || (mode.code > 4 && mode.code != 6)) {
+    // The render resolutions used here: 720p, 1080p and code 6 (540p).
+    if (height <= 0 || !RenderScale::FromRatio(uint32_t(height), 720, mode) || (mode.code != 0 && mode.code != 2 && mode.code != 6)) {
       static bool logged = false;
       if (!logged) {
         logged = true;
-        RGPU_WARN("ds2_render_height_{} = {} is not one of 480, 540, 720, 1080, 1440, 2160: 720 (1280x720)",
+        RGPU_WARN("ds2_render_height_{} = {} is not one of 540, 720 or 1080: 720 (1280x720)",
                   docked ? "docked" : "handheld", height);
       }
       mode = {};

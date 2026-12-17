@@ -50,14 +50,15 @@ REXCVAR_DEFINE_INT32(ds2_trophy_test_at, 0, "DS2",
                      "unlocked); 600 frames later the trophy screen opens, 900 after that it closes. 0 = off");
 REXCVAR_DEFINE_INT32(ds2_render_height_handheld, 720, "DS2",
                      "Render height in handheld mode (the PC's starting mode unless ds2_render_docked): 720 = the "
-                     "game's own 1280x720. Any multiple of 180 from 540 to 2160 (others are rounded to the nearest); "
-                     "the width follows at 16:9")
-    .range(180, 4320)
+                     "game's own 1280x720. The maximum is 1080 (1920x1080); the native renderer rounds to a multiple "
+                     "of 180 and currently requires at least 540 lines.")
+    .range(540, 1080)
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 REXCVAR_DEFINE_INT32(ds2_render_height_docked, 1080, "DS2",
-                     "Render height in docked mode (the TV): 1080 = 1920x1080. Any multiple of 180 from 540 to "
-                     "2160; switching between docked and handheld changes it at the next frame")
-    .range(180, 4320)
+                     "Render height in docked mode (the TV): 1080 = 1920x1080, the maximum. The native renderer "
+                     "rounds to a multiple of 180 and currently requires at least 540 lines; switching modes "
+                     "changes it at the next frame.")
+    .range(540, 1080)
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 REXCVAR_DEFINE_BOOL(ds2_render_docked, false, "DS2",
                     "PC only: start in the simulated docked mode (ds2_render_height_docked). The bind_ds2_docked key "
@@ -130,14 +131,14 @@ std::atomic<uint32_t> g_last_logged_q{0};
 // ds2-nx: the height chosen with L3 + R3 (ds2_render_height_combo), 0 = the configuration's.
 std::atomic<int32_t> g_height_override{0};
 
-// q = height / 180, from 3 (540p) to 12 (2160p); other heights go to the nearest multiple of 180.
+// q = height / 180, from 3 (540p) to 6 (1080p); other heights go to the nearest multiple of 180.
 // ds2-nx: nothing below 540p. Dark Souls II draws into targets one row high (its 256x1 tone map table) and 1x1; the
 // host edge of guest row 1 is ceil(q / 4 - 1 / 2) (me_resolution_scale.h): 1 at q = 3, but 0 at q = 2, where those
 // images were created with height 0 (VUID-VkImageCreateInfo-extent-00945, then a heap corruption in lavapipe at the
 // first 3D frame with ds2_render_height_handheld = 360).
 uint32_t QuartersOf(int32_t height) {
-  const int32_t q = (std::clamp(height, 540, 2160) + 90) / 180;
-  return uint32_t(std::clamp(q, 3, 12));
+  const int32_t q = (std::clamp(height, 540, 1080) + 90) / 180;
+  return uint32_t(std::clamp(q, 3, 6));
 }
 
 bool DockedPc() {
@@ -328,12 +329,12 @@ int32_t DynamicRenderHeight() {
 }
 
 int32_t RenderHeightOf(bool docked) {
-  return docked ? REXCVAR_GET(ds2_render_height_docked) : REXCVAR_GET(ds2_render_height_handheld);
+  return std::clamp(docked ? REXCVAR_GET(ds2_render_height_docked) : REXCVAR_GET(ds2_render_height_handheld), 540, 1080);
 }
 
 uint32_t ScaleQuartersOf(bool docked) {
   if (!g_render_scale.active) return 4;
-  return QuartersOf(docked ? REXCVAR_GET(ds2_render_height_docked) : REXCVAR_GET(ds2_render_height_handheld));
+  return QuartersOf(RenderHeightOf(docked));
 }
 
 void ToggleDocked() {

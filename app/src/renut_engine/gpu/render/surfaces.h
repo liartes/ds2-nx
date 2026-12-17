@@ -111,7 +111,7 @@ struct HostSurface {
 
 // Render resolution: every host render target, and every texture a resolve
 // writes, is this many times its guest size on each axis (1 = the game's own
-// 720p, 3 = 2160p, 2/3 = 480p). The renderer works in guest pixels and scales
+// 720p, 3/2 = 1080p, 3/4 = 540p). The renderer works in guest pixels and scales
 // where it records host viewports, scissors, clears and copies; shaders see a
 // scaled texture's guest size (the scale is in its descriptor index, see
 // kResolutionScaleShift) and the guest pixel position.

@@ -18,7 +18,7 @@ namespace ds2::render {
 // because this file already includes the console's headers.
 std::string ProcessMemoryText();
 
-// The render scale for the current mode, in quarters of the game's 1280x720 (q = height / 180: 4 = 720p, 6 = 1080p).
+// The render scale for the current mode, in quarters of the game's 1280x720 (q = height / 180: 4 = 720p, 6 = 1080p; 1080p maximum).
 // 4 when ds2_gpu_render_scale (or the non-CPU master) is off. Cheap: called once per Swap.
 uint32_t WantedScaleQuarters();
 
