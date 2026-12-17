@@ -1,23 +1,54 @@
-# GitHub Actions: build the Switch NRO
+# GitHub Actions NRO build
 
-The repository includes `.github/workflows/build-nro.yml`. Run it from **Actions → Build Nintendo Switch NRO → Run workflow**. The resulting `ds2.nro` is attached as the `ds2-nx-nro` artifact.
+The `Build Nintendo Switch NRO` workflow runs on a GitHub-hosted Ubuntu runner. It uses
+`tools/linux/build_switch.sh --no-nvk --no-game-data`, matching the deko3d build documented in
+[linux-build.md](linux-build.md).
 
-## Runner requirement
+## Why a private input archive is required
 
-The workflow intentionally uses a provisioned self-hosted Linux runner with the labels:
+A clean GitHub runner does not have the game's extracted/recompiled code, generated deko3d shaders,
+or the project-specific Switch build tools and SDK headers. The workflow deliberately does not
+download or commit game disc images, game data, or generated game-derived files.
 
-- `self-hosted`
-- `linux`
-- `ds2-nx-switch`
+Before the workflow can build, create a private `.tar.gz` archive from a machine where the Linux
+build prerequisites have already been prepared. The archive must preserve these paths relative to
+its root:
 
-A clean GitHub-hosted runner cannot build this project: the source archive does not contain the generated XEX recompilation (`app/generated`), the legally obtained game image needed to generate it, the containerized shader utilities, or the Switch Mesa/Vulkan SDK. The workflow checks these prerequisites and stops with a specific error instead of returning a misleading or incomplete NRO.
+- `app/generated/` (must include `rexglue.cmake`)
+- `app/out/renut_switch/` (the generated deko3d shader package)
+- `out/deko3d_tools_container/` (must include executable `uam-build/uam.exe`)
+- `out/glslang_container/` (must include executable `StandAlone/glslangValidator`)
+- `mesa-switch/nvk-sdk/opt/devkitpro/portlibs/switch/include/vulkan/vulkan.h` (the SDK headers are required even with `--no-nvk`)
 
-Provision the runner using the prerequisites and setup sequence in [`linux-build.md`](linux-build.md). Before running the workflow, place the generated/private build inputs outside the Actions workspace under `/opt/ds2-nx-build-inputs` (or change `DS2_PRIVATE_INPUTS_DIR` in the workflow): `app/generated/`, `out/deko3d_tools_container/`, and `out/glslang_container/`. This external location survives `actions/checkout` cleaning the workspace. In particular:
+For example, from the repository root on the prepared build machine:
 
-1. Install Docker, CMake, Ninja, Python 3 and the devkitPro `devkitA64` container environment.
-2. Configure the runner work directory under `$HOME/workspace` (the build container mounts this tree). Set `NVK_SDK` in the runner service environment to the Switch Mesa SDK directory containing both `include/vulkan/vulkan.h` and `lib/libvulkan.a`.
-3. Run `tools/linux/setup_tools.sh`, then copy `out/deko3d_tools_container/` and `out/glslang_container/` to the external runner input directory.
-4. Generate `app/generated` from a legally obtained Scholar of the First Sin Xbox 360 `Default.xex` with `tools/linux/codegen.sh optimised`.
-5. Copy `app/generated/` to `/opt/ds2-nx-build-inputs/app/generated/`. The workflow restores these generated/private inputs after checkout. The build uses `--no-game-data`, so the NRO does not embed game-derived shader data.
+```sh
+tar -czf ds2-build-inputs.tar.gz \
+  app/generated \
+  app/out/renut_switch \
+  out/deko3d_tools_container \
+  out/glslang_container \
+  -C "$HOME/workspace" mesa-switch/nvk-sdk/opt/devkitpro/portlibs/switch
+```
 
-The workflow builds the **native Vulkan/NVK** NRO (`--nvk`), matching `ds2_renderer_native = true` in `app/ds2_switch.toml`, and omits Renut-bundled game shader data (`--no-game-data`). The user's game files and native shader package remain external. It does not publish game assets or SDK binaries.
+Upload that archive to private storage that can serve a direct download using an HTTP bearer token.
+Do not put the archive in this public repository or in a public release.
+
+## Configure repository secrets
+
+In **Settings → Secrets and variables → Actions**, add:
+
+- `DS2_BUILD_INPUTS_URL`: direct download URL for the private archive.
+- `DS2_BUILD_INPUTS_TOKEN`: bearer token accepted by that download URL.
+
+The token is passed only to the download step and is not printed. Rotate it if it is ever exposed.
+
+## Run the workflow
+
+Open **Actions → Build Nintendo Switch NRO → Run workflow** on the branch containing this workflow.
+The workflow validates the private inputs, builds `out/nx_ci/ds2.nro`, and uploads it as the
+`ds2-nx-nro` artifact (retained for 30 days).
+
+The workflow has been committed, but a successful NRO build still depends on configuring the
+private archive secrets and on the archive containing all required inputs. A workflow run is the
+final build verification.
